@@ -162,11 +162,24 @@ Tile orientation: face outward along `u`.
 
 - **Rings by period.** Period p is a ring of radius `ρ(p) = p · Δρ` (Δρ ≈ 1.6 × tile width) in the y = 0 plane.
 - **Main-group sectors.** s and p elements sit at eight angles. Main-group index j: s columns → 0–1, p columns → 2–7. He is j = 7. Angle `θ = 2π · j / 8`. Groups 1, 2 and 13–18 form rays from the center. Tiles lie flat, facing +y.
-- **d ribbon (periods 4–7).** Arches **upward** in the gap between j = 1 and j = 2. It lies on the cylinder of radius ρ(p) and covers the second half of the gap's angle: `θ` from mid-gap to θ(j = 2), height `y(t) = +H_d · sin(πt)`.
-- **f ribbon (periods 6–7).** Arches **downward** over the first half of the gap: `θ` from θ(j = 1) to mid-gap, `y(t) = −H_f · sin(πt)`.
-- **Going around any period's ring therefore traces the order of the 32-column table:** s → f (dips below the plane) → d (rises above) → p.
-- **Space tiles evenly along the arc's length, not evenly in t.** Equal steps in t crowd tiles together at the top of each arch. `ArcSampler` should measure the curve numerically and place the tiles at equal distances along it.
-- Start with H_d ≈ 6 and H_f ≈ 8 tile widths and adjust until the collision test passes.
+- **Ribbon shape.** Each ribbon lies on the cylinder of radius ρ(p) and spans the **whole** gap between j = 1 and j = 2, from θ1 = θ(j = 1) to θ2 = θ(j = 2). For t from 0 to 1:
+  - `θ(t) = θ1 + (θ2 − θ1) · t`
+  - `y(t) = ±H · sin(πt)^a`, with the profile exponent **a = 0.5** (a flattened, rounded top)
+- **d ribbon (periods 4–7).** Arches **upward**: `y(t) = +H_d · sin(πt)^a`, H_d = 6 tile widths.
+- **f ribbon (periods 6–7).** Arches **downward**: `y(t) = −H_f · sin(πt)^a`, H_f = 8 tile widths. The two ribbons share the same angles, but one is above the plane and one below, so they never meet.
+- **Going around any period's ring therefore traces the order of the 32-column table:** s, then f (dips below the plane across the gap), then d (rises above it across the same gap), then p.
+- **Space tiles evenly along the arc's length, not evenly in t.** Equal steps in t crowd tiles together at the top of each arch. `ArcSampler` should measure the curve numerically and place a ribbon's N tiles at arc lengths `L · (i + 1) / (N + 1)` for i = 0…N − 1. That leaves one spacing free at each end, so the ribbon clears the flat main-group tiles at j = 1 and j = 2.
+- **Why not a narrower or sharper arch.** An earlier version gave each ribbon half the gap and a plain sine profile (a = 1). It cannot pass the collision test at any height: the arch is so much taller than it is wide that its top becomes a hairpin, and the two tiles at the top end up side by side, too close together (Mn–Fe at 0.62 tile widths with H_d = 6, worse when lower). A geometry prototype measured these closest pairs with the defaults above (Δρ = 1.6):
+
+  | Arch width | a | H_d / H_f | Closest pair |
+  |---|---|---|---|
+  | half gap | 1 | 6 / 8 | 0.62 (Mn–Fe), fails |
+  | half gap | 0.35 | 6 / 8 | 0.89 (Mn–Fe), fails |
+  | whole gap | 1 | 6 / 8 | 1.01 (Mn–Fe) |
+  | **whole gap** | **0.5** | **6 / 8** | **1.17 (Mn–Fe), default** |
+  | whole gap | 0.25 | 6 / 8 | 0.61 (La–Ce), fails: the top is too flat |
+
+- Put Δρ, H_d, H_f, the arch width (as a share of the gap, default 1) and a in one `OrbitalRingLayout.Parameters` struct. Defaults must pass the collision test (§10).
 - Ribbon tiles face outward along the radius. This model respects `Group3Convention` because it uses `ColumnMapping`.
 
 ### 6.8 Filling-path animation
