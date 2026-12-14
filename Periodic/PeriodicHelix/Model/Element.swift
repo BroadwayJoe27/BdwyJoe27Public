@@ -1,0 +1,22 @@
+/// One chemical element, as stored in `elements.json`.
+struct Element: Codable, Hashable, Identifiable, Sendable {
+    let number: Int
+    let symbol: String
+    let name: String
+    let atomicMass: Double
+    let period: Int
+    /// 1–18, or nil for the f-block (La–Yb and Ac–No under the Lu/Lr convention).
+    let group: Int?
+    /// Block under the Lu/Lr convention. `ColumnMapping` gives the block under either convention.
+    let block: Block
+    let category: Category
+    let electronegativityPauling: Double?
+    let atomicRadiusPm: Double?
+    let meltingPointK: Double?
+    let densityGcm3: Double?
+    /// The real ground-state configuration, written out in full (e.g. "1s2 2s2 2p6 3s2 3p6 4s1 3d5").
+    let electronConfiguration: String
+    let discoveryYear: Int?
+
+    var id: Int { number }
+}
