@@ -18,8 +18,15 @@ final class TableScene {
 
     private var tileMorph: Morph?
     private var cameraMorph: Morph?
-    private var morphTime: Double = 0
+    private var tileMorphTime: Double = 0
+    private var cameraMorphTime: Double = 0
     static let cameraMorphDuration = 0.9
+
+    /// The highlighted tile's atomic number, if any.
+    private(set) var selectedNumber: Int?
+    /// Where the app last put the camera. If the camera is still there, the user hasn't orbited or zoomed.
+    private var framedCameraPose: Pose?
+    static let selectedScale: Float = 1.15
 
     init(store: ElementStore, layout: any TableLayout = QuantumNumberLayout(),
          coloring: TileColoring = .category, convention: Group3Convention = .luLr) {
@@ -63,6 +70,7 @@ final class TableScene {
             set(tile, to: layout.pose(for: element))
         }
         set(camera, to: cameraPose(for: layout))
+        framedCameraPose = Self.pose(of: camera)
     }
 
     /// Animates every tile, and the camera, from wherever they are now to `layout`.
@@ -72,30 +80,93 @@ final class TableScene {
         self.layout = layout
         tileMorph = Morph(from: tiles.map(Self.pose(of:)), to: store.elements.map(layout.pose(for:)),
                           duration: duration, stagger: stagger)
-        cameraMorph = Morph(from: [Self.pose(of: camera)], to: [cameraPose(for: layout)],
-                            duration: Self.cameraMorphDuration, stagger: 0)
-        morphTime = 0
+        tileMorphTime = 0
+        resetCamera()
     }
 
-    /// Re-frames the camera on the current layout at once, unless a morph is moving it.
-    func frameCamera() {
-        guard cameraMorph == nil else { return }
-        set(camera, to: cameraPose(for: layout))
+    /// Glides the camera back to the default view of the current layout (⌘0, double-click, double-tap).
+    func resetCamera() {
+        cameraMorph = Morph(from: [Self.pose(of: camera)], to: [cameraPose(for: layout)],
+                            duration: Self.cameraMorphDuration, stagger: 0)
+        cameraMorphTime = 0
+    }
+
+    /// Moves the camera toward (factor < 1) or away from (factor > 1) the middle of the table,
+    /// staying between 0.25× and 3× the default framing distance. Used for scroll-wheel zoom on the Mac.
+    func zoom(by factor: Float) {
+        guard factor.isFinite, factor > 0 else { return }
+        cameraMorph = nil
+        let center = root.visualBounds(relativeTo: nil).center
+        let offset = camera.position(relativeTo: nil) - center
+        let distance = simd_length(offset)
+        guard distance > 1e-3 else { return }
+        let framed = simd_distance(cameraPose(for: layout).position, center)
+        let target = min(max(distance * factor, framed * 0.25), framed * 3)
+        camera.setPosition(center + offset / distance * target, relativeTo: nil)
+    }
+
+    /// Re-frames the camera when the view changes shape (window resize, inspector opening), unless
+    /// the user has orbited or zoomed away from the default view: then their view is left alone.
+    func viewportDidChange(size: SIMD2<Float>) {
+        guard size.x > 0, size.y > 0, size != viewportSize else { return }
+        viewportSize = size
+        let aspect = size.x / size.y
+        guard aspect != viewportAspect else { return }
+        viewportAspect = aspect
+        if cameraMorph != nil {
+            resetCamera()   // retarget the running camera move to the new framing
+        } else if let framed = framedCameraPose, Self.isClose(Self.pose(of: camera), framed) {
+            set(camera, to: cameraPose(for: layout))
+            framedCameraPose = Self.pose(of: camera)
+        }
+    }
+
+    private static func isClose(_ a: Pose, _ b: Pose) -> Bool {
+        simd_distance(a.position, b.position) < 1e-3 && abs(abs(simd_dot(a.orientation.vector, b.orientation.vector)) - 1) < 1e-5
     }
 
     /// Advances any running morph. Call once per frame.
     func update(deltaTime: Double) {
-        guard isMorphing else { return }
-        morphTime += deltaTime
         if let morph = tileMorph {
+            tileMorphTime += deltaTime
             for index in tiles.indices {
-                set(tiles[index], to: morph.pose(at: index, time: morphTime))
+                set(tiles[index], to: morph.pose(at: index, time: tileMorphTime))
             }
-            if morph.isFinished(at: morphTime) { tileMorph = nil }
+            if morph.isFinished(at: tileMorphTime) { tileMorph = nil }
         }
         if let morph = cameraMorph {
-            set(camera, to: morph.pose(at: 0, time: morphTime))
-            if morph.isFinished(at: morphTime) { cameraMorph = nil }
+            cameraMorphTime += deltaTime
+            set(camera, to: morph.pose(at: 0, time: cameraMorphTime))
+            if morph.isFinished(at: cameraMorphTime) {
+                cameraMorph = nil
+                framedCameraPose = Self.pose(of: camera)
+            }
+        }
+    }
+
+    // MARK: Selection
+
+    /// The atomic number of the tile drawn at a point in the view (points from its top-left), if any.
+    func atomicNumber(at point: SIMD2<Float>) -> Int? {
+        let (tanV, tanH) = halfFieldTangents
+        let ray = TileHitTest.ray(through: point, viewSize: viewportSize, camera: Self.pose(of: camera),
+                                  tanHalfVertical: tanV, tanHalfHorizontal: tanH)
+        let half = SIMD3(TileMetrics.width, TileMetrics.height, TileMetrics.depth) / 2
+        return TileHitTest.nearestTile(origin: ray.origin, direction: ray.direction,
+                                       poses: tiles.map(Self.pose(of:)), halfExtents: half,
+                                       scales: tiles.map(\.scale.x)).map { $0 + 1 }
+    }
+
+    /// Highlights one tile (scale 1.15 and an accent edge), or none.
+    func select(_ number: Int?) {
+        if let old = selectedNumber, tiles.indices.contains(old - 1) {
+            tiles[old - 1].scale = .one
+            factory.removeHighlight(from: tiles[old - 1])
+        }
+        selectedNumber = number
+        if let number, tiles.indices.contains(number - 1) {
+            tiles[number - 1].scale = SIMD3(repeating: Self.selectedScale)
+            factory.addHighlight(to: tiles[number - 1])
         }
     }
 
@@ -111,7 +182,9 @@ final class TableScene {
     // MARK: Camera
 
     /// Width ÷ height of the view, kept up to date by the view so framing fits the window.
-    var viewportAspect: Float = 1.4
+    private(set) var viewportAspect: Float = 1.4
+    /// The view's size in points, for turning taps into rays.
+    private(set) var viewportSize: SIMD2<Float> = [1400, 1000]
 
     /// Tangents of the half field of view, vertically and horizontally, for the current viewport.
     private var halfFieldTangents: (vertical: Float, horizontal: Float) {
@@ -120,18 +193,18 @@ final class TableScene {
     }
 
     /// Looking at the middle of the layout, far enough back to see every tile.
-    /// Flat tables are fitted by width and height; 3D layouts by their bounding sphere.
+    /// Flat tables are fitted by width and height; 3D layouts by a sphere around the bounding-box middle.
     func cameraPose(for layout: any TableLayout) -> Pose {
         let points = store.elements.map(layout.position(for:))
         let (tanV, tanH) = halfFieldTangents
-        let distance: Float, center: SIMD3<Float>
+        // Aim at the middle of the bounding box: the same point the orbit controls pivot around.
+        let lo = points.reduce(points[0], simd_min), hi = points.reduce(points[0], simd_max)
+        let center = (lo + hi) / 2
+        let distance: Float
         if Self.viewDirection(for: layout.id) == [0, 0, 1] {
-            let lo = points.reduce(points[0], simd_min), hi = points.reduce(points[0], simd_max)
-            center = (lo + hi) / 2
             let margin = TileMetrics.width
             distance = max(((hi.y - lo.y) / 2 + margin) / tanV, ((hi.x - lo.x) / 2 + margin) / tanH) + hi.z
         } else {
-            center = points.reduce(SIMD3<Float>.zero, +) / Float(points.count)
             let radius = (points.map { simd_distance($0, center) }.max() ?? 1) + TileMetrics.width
             distance = radius / sin(atan(min(tanV, tanH)))
         }

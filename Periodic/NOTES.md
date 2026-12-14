@@ -114,3 +114,36 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   menu and ⌘1–⌘5 still work.
 - Checked on the Mac (Quantum → Helix → Orbital rings → 18-column) and on the iPhone 17 simulator
   (Quantum → 32-column).
+
+## Milestone 5: interaction
+
+- **Orbit and zoom use RealityKit's built-in `.realityViewCameraControls(.orbit)`**, as §8 says to try
+  first. It orbits on a drag (Mac and iPhone) and zooms on a pinch (iPhone checked; trackpad pinch on the
+  Mac not checked). It moves our own camera entity, so morphs and reset glide on from wherever the user
+  has turned the view. `content.cameraTarget = scene.root` makes it pivot around the middle of the table.
+- **Scroll-wheel zoom on the Mac is ours.** The built-in controls ignore the wheel, so `ScrollWheelZoom`
+  (an `NSEvent` local monitor, active only while the pointer is over the 3D view) moves the camera
+  toward or away from the table, between 0.25× and 3× the default distance.
+- **Framing now aims at the bounding-box middle**, the same point the orbit pivots on. It used to aim
+  at the average tile position, which sat the helix low on iPhone and would have made the first drag jump.
+- **Resizes re-frame only if the user hasn't moved the camera.** The scene remembers the pose it last
+  set; if the camera is still there (no orbit or zoom), a resize or the inspector opening re-fits the
+  table. Otherwise the user's view is left alone. Reset (⌘0, double-click, double-tap) glides back.
+- **Tap selection does its own hit test (deviation).** `SpatialTapGesture().targetedToAnyEntity()` was
+  swallowed by the orbit controls on iPhone; as a simultaneous gesture it fired but picked the wrong
+  tiles (Og → Zr, Xe → O), consistent with testing against a different camera. `TileHitTest` (pure, in
+  `Layout/`, tested) casts a ray from our camera through the tap and tests each tile's oriented box,
+  honouring the selected tile's 1.15 scale. Checked to the pixel against the drawn image on iPhone. The
+  tiles keep `InputTargetComponent` and `CollisionComponent` (§7) though nothing uses them now.
+- **Gestures:** double-tap/double-click has priority over a single tap, so a single tap waits ~0.3 s.
+  Tapping a selected tile again, or empty space, deselects; Escape (Layout ▸ Deselect) too.
+- **Highlight:** the selected tile scales to 1.15 and gets an unlit pink slab behind it (the "emissive
+  edge"; one shared entity moved between tiles).
+- **Details:** Mac uses `.inspector` (the table re-fits beside it); iPhone a sheet with
+  `[.medium, .large]` detents and background interaction up to medium, so you can keep tapping tiles.
+  It shows name, number, mass (`[294]` for mass numbers), category, block, period and group under the
+  current Group 3 convention, discovery year ("Not recorded" until we add the data), the real and
+  idealized configurations with a note when they differ, the added electron's quantum numbers, and
+  the four properties ("No data" where missing). Text is built by `ElementDetails` (pure, tested).
+- 55 tests pass. Checked on the Mac (click select, inspector, orbit, scroll zoom, ⌘0, double-click,
+  Escape) and the iPhone 17 simulator (tap select, sheet, orbit, pinch, double-tap).

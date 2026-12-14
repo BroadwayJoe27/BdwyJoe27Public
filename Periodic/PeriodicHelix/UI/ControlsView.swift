@@ -35,7 +35,7 @@ struct ControlsView: View {
     }
 }
 
-/// ⌘1–⌘5 switch layouts (spec §8), on the Mac and on iPad with a keyboard.
+/// ⌘1–⌘5 switch layouts and ⌘0 resets the view (spec §8), on the Mac and on iPad with a keyboard.
 struct LayoutCommands: Commands {
     let model: TableModel
 
@@ -45,6 +45,12 @@ struct LayoutCommands: Commands {
                 Button(kind.displayName) { model.layoutKind = kind }
                     .keyboardShortcut(KeyEquivalent(kind.shortcutDigit), modifiers: .command)
             }
+            Divider()
+            Button("Reset View") { model.resetView() }
+                .keyboardShortcut("0", modifiers: .command)
+            Button("Deselect") { model.selectedNumber = nil }
+                .keyboardShortcut(.escape, modifiers: [])
+                .disabled(model.selectedNumber == nil)
         }
     }
 }

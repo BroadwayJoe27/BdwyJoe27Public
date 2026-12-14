@@ -15,6 +15,14 @@ final class ElementEntityFactory {
                                                            depth: TileMetrics.depth)
     private let textMaterial = UnlitMaterial(color: SimpleMaterial.Color(red: 0.06, green: 0.07, blue: 0.10, alpha: 1))
     private var tileMaterials: [RGB: SimpleMaterial] = [:]
+    /// A slightly larger, glowing slab behind the selected tile, showing as a coloured edge.
+    private let highlight: ModelEntity = {
+        let mesh = MeshResource.generateBox(width: TileMetrics.width * 1.12, height: TileMetrics.height * 1.12,
+                                            depth: TileMetrics.depth * 0.6, cornerRadius: cornerRadius * 1.4)
+        let edge = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: SimpleMaterial.Color(red: 1, green: 0.36, blue: 0.54, alpha: 1))])
+        edge.name = "highlight"
+        return edge
+    }()
     private var symbolMeshes: [String: MeshResource] = [:]
     private var numberMeshes: [Int: MeshResource] = [:]
 
@@ -62,5 +70,21 @@ final class ElementEntityFactory {
         tile.model?.materials = [tileMaterial(for: color)]
     }
 
-    static func entityName(for element: Element) -> String { "element-\(element.number)" }
+    func addHighlight(to tile: ModelEntity) {
+        highlight.position = [0, 0, -TileMetrics.depth * 0.15]
+        tile.addChild(highlight)
+    }
+
+    func removeHighlight(from tile: ModelEntity) {
+        if highlight.parent === tile { highlight.removeFromParent() }
+    }
+
+    nonisolated static let entityNamePrefix = "element-"
+
+    static func entityName(for element: Element) -> String { entityNamePrefix + String(element.number) }
+
+    nonisolated static func atomicNumber(fromEntityName name: String) -> Int? {
+        guard name.hasPrefix(entityNamePrefix) else { return nil }
+        return Int(name.dropFirst(entityNamePrefix.count))
+    }
 }
