@@ -4,52 +4,77 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Periodic Helix prototype</title>
-<meta name="claude:search" content="A rotatable 3D periodic table in which each period makes one full turn of a helix, so every group lines up vertically on the cylinder. Drag to orbit, pinch or scroll to zoom, tap an element for its details, and morph between the helix, the 32-column long form and the standard 18-column table. A geometry prototype for a native app, built with three.js.">
+<meta name="claude:search" content="A rotatable 3D periodic table that places each element by the quantum numbers of the electron it adds, so shells become spheres, subshells become rings and groups become rays from the centre. It also morphs into an orbital-ring model with d and f ribbons, a helix, and the flat 32- and 18-column tables, and can play back the order in which subshells fill. A geometry prototype for a native app, built with three.js.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e14);--ink:light-dark(#141821,#e9edf3);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#dde1e7,#262c38);--card:light-dark(#ffffffee,#141923ee);--acc:#ff5c8a}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e14);--ink:light-dark(#141821,#e9edf3);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#dde1e7,#262c38);--card:light-dark(#ffffffee,#141923ee);--acc:#ff5c8a;--bad:#e5484d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+header,.bar,footer{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 14px}
+header{border-bottom:1px solid var(--line)}
 h1{font-size:20px;font-weight:800;margin:0;line-height:1.05;margin-inline-end:auto}
 h1 small{font-weight:400;color:var(--mute);font-size:13px;margin-inline-start:6px}
+select,.seg button,.btn{font:600 14px Archivo,system-ui,sans-serif;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px;cursor:pointer}
+select{font-size:16px}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{font:600 14px Archivo,system-ui,sans-serif;color:var(--mute);background:none;border:0;padding:0 12px;min-height:40px;cursor:pointer}
+.seg button{border:0;border-radius:0;color:var(--mute);background:none}
 .seg button+button{border-inline-start:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.seg[aria-disabled=true]{opacity:.45}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 label.tog{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:40px;cursor:pointer}
 label.tog input{width:18px;height:18px;accent-color:var(--acc)}
 main{position:relative;flex:1}
 #view{position:absolute;inset:0;touch-action:none}
 #view canvas{display:block}
-#msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
-#info{position:absolute;left:12px;top:12px;width:min(300px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(8px)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);pointer-events:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
+#info{position:absolute;left:12px;top:12px;width:min(320px,calc(100% - 24px));padding:14px 16px;max-height:calc(100% - 24px);overflow:auto}
 #info[hidden]{display:none}
 #info .big{display:flex;align-items:baseline;gap:10px}
 #info .sym{font-size:40px;font-weight:800;line-height:1}
 #info .nm{font-size:18px;font-weight:600}
 #info dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:10px 0 0;font-size:14px}
 #info dt{color:var(--mute)}#info dd{margin:0}
+.exc{color:var(--acc);font-weight:600}
 #info .x{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;border-radius:8px}
-footer{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+#side{position:absolute;right:12px;bottom:12px;width:min(320px,calc(100% - 24px));display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 24px)}
+#side details{padding:0 14px;overflow:auto}
+#side summary{font-weight:600;min-height:40px;display:flex;align-items:center;cursor:pointer}
+#side details[open]{padding-bottom:12px}
+#side p,#side li{font-size:14px;margin:6px 0}
+#side ul{padding-inline-start:18px;margin:0}
+.sl{display:grid;grid-template-columns:5.5em 1fr 3.2em;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.sl input{width:100%;accent-color:var(--acc)}
+.sl output{font-variant-numeric:tabular-nums;text-align:end;color:var(--ink)}
+.sl.h{grid-template-columns:1fr;margin-top:8px;font-weight:600;color:var(--ink)}
+.row{display:flex;gap:8px;margin-top:10px}
+.bar{border-top:1px solid var(--line)}
+#play{width:44px;padding:0;font-size:16px}
+#z{flex:1 1 160px;accent-color:var(--acc);min-height:40px}
+#cap{flex:1 1 100%;font-size:14px;color:var(--mute)}
+#cap b{color:var(--ink)}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--mute);gap:6px 14px}
 .key{display:inline-flex;align-items:center;gap:6px}
 .key i{width:12px;height:12px;border-radius:3px;display:inline-block}
 #stats{margin-inline-start:auto;font-variant-numeric:tabular-nums}
-@media(max-width:600px){h1{width:100%}.seg button{padding:0 9px;font-size:13px}}
+#stats .bad{color:var(--bad);font-weight:600}
+@media(max-width:600px){h1{width:100%}.seg button{padding:0 8px;font-size:13px}#side{width:calc(100% - 24px)}}
 </style>
 </head>
 <body>
 <header>
   <h1>Periodic Helix <small>geometry prototype</small></h1>
-  <div class="seg" id="layouts" role="group" aria-label="Layout">
-    <button data-v="helix" aria-pressed="true">Helix</button>
-    <button data-v="long" aria-pressed="false">32-column</button>
-    <button data-v="std" aria-pressed="false">18-column</button>
-  </div>
+  <select id="layout" aria-label="Layout">
+    <option value="quantum">Quantum numbers</option>
+    <option value="rings">Orbital rings</option>
+    <option value="helix">Helix</option>
+    <option value="long">32-column table</option>
+    <option value="std">18-column table</option>
+  </select>
   <div class="seg" id="colors" role="group" aria-label="Color by">
     <button data-v="cat" aria-pressed="true">Category</button>
     <button data-v="block" aria-pressed="false">Block</button>
@@ -58,14 +83,38 @@ footer{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 1
     <button data-v="lu" aria-pressed="true">Lu/Lr</button>
     <button data-v="la" aria-pressed="false">La/Ac</button>
   </div>
-  <label class="tog"><input type="checkbox" id="lines" checked> Group lines</label>
+  <label class="tog"><input type="checkbox" id="guides" checked> Guides</label>
   <label class="tog"><input type="checkbox" id="spin"> Spin</label>
 </header>
 <main>
   <div id="view"></div>
   <div id="msg">Loading the 3D view…</div>
-  <div id="info" hidden></div>
+  <div id="info" class="card" hidden></div>
+  <div id="side">
+    <details class="card" id="about">
+      <summary>About this model</summary>
+      <ul>
+        <li>Each element sits where the electron it adds goes: its shell <i>n</i> sets the distance from the centre, its subshell ℓ sets the ring, and its place in the subshell sets the angle.</li>
+        <li>Subshells fill in the idealized Madelung order (n + ℓ, then n). About 20 real elements differ, such as Cr, Cu and Pd; tap one to see both configurations.</li>
+        <li>Within a subshell, m<sub>ℓ</sub> runs from +ℓ down to −ℓ, spin-up first (Hund's rule). That direction is a convention, not physics.</li>
+        <li>Madelung order puts La–Yb in 4f and Lu in 5d, which matches the Lu/Lr Group 3 choice, so this model ignores that setting.</li>
+        <li>He's added electron is 1s, k = 1, so it lands on the group 2 ray with Be and Mg, as in the Janet table. It keeps its noble-gas colour.</li>
+      </ul>
+    </details>
+    <details class="card" id="tune">
+      <summary>Tune geometry</summary>
+      <div id="sliders"></div>
+      <div class="row"><button class="btn" id="reset">Reset</button><button class="btn" id="copy">Copy values</button></div>
+    </details>
+  </div>
 </main>
+<div class="bar">
+  <button class="btn" id="play" aria-label="Play filling order">▶</button>
+  <input type="range" id="z" min="1" max="118" value="1" aria-label="Atomic number">
+  <select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+  <label class="tog"><input type="checkbox" id="path"> Filling path</label>
+  <div id="cap">Play to watch the subshells fill in order, or drag the slider.</div>
+</div>
 <footer>
   <span id="legend"></span>
   <span id="stats"></span>
@@ -76,38 +125,36 @@ footer{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 1
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 {
+const V3 = THREE.Vector3, Q = THREE.Quaternion;
+const deg = d => d * Math.PI / 180;
+
 // ---------- data ----------
 const SYM = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' ');
 const NAME = 'Hydrogen Helium Lithium Beryllium Boron Carbon Nitrogen Oxygen Fluorine Neon Sodium Magnesium Aluminium Silicon Phosphorus Sulfur Chlorine Argon Potassium Calcium Scandium Titanium Vanadium Chromium Manganese Iron Cobalt Nickel Copper Zinc Gallium Germanium Arsenic Selenium Bromine Krypton Rubidium Strontium Yttrium Zirconium Niobium Molybdenum Technetium Ruthenium Rhodium Palladium Silver Cadmium Indium Tin Antimony Tellurium Iodine Xenon Caesium Barium Lanthanum Cerium Praseodymium Neodymium Promethium Samarium Europium Gadolinium Terbium Dysprosium Holmium Erbium Thulium Ytterbium Lutetium Hafnium Tantalum Tungsten Rhenium Osmium Iridium Platinum Gold Mercury Thallium Lead Bismuth Polonium Astatine Radon Francium Radium Actinium Thorium Protactinium Uranium Neptunium Plutonium Americium Curium Berkelium Californium Einsteinium Fermium Mendelevium Nobelium Lawrencium Rutherfordium Dubnium Seaborgium Bohrium Hassium Meitnerium Darmstadtium Roentgenium Copernicium Nihonium Flerovium Moscovium Livermorium Tennessine Oganesson'.split(' ');
+// Real ground-state configurations that differ from Madelung order (prototype stand-in for the data file).
+const REAL = {24:'[Ar] 3d5 4s1',29:'[Ar] 3d10 4s1',41:'[Kr] 4d4 5s1',42:'[Kr] 4d5 5s1',44:'[Kr] 4d7 5s1',45:'[Kr] 4d8 5s1',46:'[Kr] 4d10',47:'[Kr] 4d10 5s1',57:'[Xe] 5d1 6s2',58:'[Xe] 4f1 5d1 6s2',64:'[Xe] 4f7 5d1 6s2',78:'[Xe] 4f14 5d9 6s1',79:'[Xe] 4f14 5d10 6s1',89:'[Rn] 6d1 7s2',90:'[Rn] 6d2 7s2',91:'[Rn] 5f2 6d1 7s2',92:'[Rn] 5f3 6d1 7s2',93:'[Rn] 5f4 6d1 7s2',96:'[Rn] 5f7 6d1 7s2',103:'[Rn] 5f14 7s2 7p1'};
 
 const CATS = {
-  alk:  ['Alkali metal', '#ff7a59'],
-  ae:   ['Alkaline earth metal', '#ffc145'],
-  tm:   ['Transition metal', '#7fb7ff'],
-  post: ['Post-transition metal', '#8fd6c1'],
-  met:  ['Metalloid', '#c9e27a'],
-  non:  ['Reactive nonmetal', '#7ee8a8'],
-  ng:   ['Noble gas', '#6fdcf0'],
-  lan:  ['Lanthanide', '#c3a3ff'],
-  act:  ['Actinide', '#f6a0c8'],
-  unk:  ['Unknown properties', '#b9c0cc'],
+  alk:['Alkali metal','#ff7a59'], ae:['Alkaline earth metal','#ffc145'], tm:['Transition metal','#7fb7ff'],
+  post:['Post-transition metal','#8fd6c1'], met:['Metalloid','#c9e27a'], non:['Reactive nonmetal','#7ee8a8'],
+  ng:['Noble gas','#6fdcf0'], lan:['Lanthanide','#c3a3ff'], act:['Actinide','#f6a0c8'], unk:['Unknown properties','#b9c0cc'],
 };
 const BLOCKS = { s:['s-block','#ff7a59'], p:['p-block','#ffc145'], d:['d-block','#7fb7ff'], f:['f-block','#c3a3ff'] };
-const inList = (z, l) => l.includes(z);
 function category(z) {
-  if (inList(z,[3,11,19,37,55,87])) return 'alk';
-  if (inList(z,[4,12,20,38,56,88])) return 'ae';
-  if (inList(z,[2,10,18,36,54,86])) return 'ng';
-  if (inList(z,[5,14,32,33,51,52,85])) return 'met';
-  if (inList(z,[1,6,7,8,9,15,16,17,34,35,53])) return 'non';
-  if (inList(z,[13,31,49,50,81,82,83,84])) return 'post';
-  if (z>=57 && z<=71) return 'lan';
-  if (z>=89 && z<=103) return 'act';
-  if (z>=109) return 'unk';
+  const has = l => l.includes(z);
+  if (has([3,11,19,37,55,87])) return 'alk';
+  if (has([4,12,20,38,56,88])) return 'ae';
+  if (has([2,10,18,36,54,86])) return 'ng';
+  if (has([5,14,32,33,51,52,85])) return 'met';
+  if (has([1,6,7,8,9,15,16,17,34,35,53])) return 'non';
+  if (has([13,31,49,50,81,82,83,84])) return 'post';
+  if (z >= 57 && z <= 71) return 'lan';
+  if (z >= 89 && z <= 103) return 'act';
+  if (z >= 109) return 'unk';
   return 'tm';
 }
 
-// ---------- column mapping (spec §5) ----------
+// ---------- column mapping (§5) ----------
 const START = [1,3,11,19,37,55,87];
 function place(z, conv) {
   let i = 0; while (i < 6 && z >= START[i+1]) i++;
@@ -116,46 +163,133 @@ function place(z, conv) {
   if (p === 1) c = z === 1 ? 0 : 31;
   else if (p <= 3) c = k < 2 ? k : 26 + (k - 2);
   else if (p <= 5) c = k < 2 ? k : k < 12 ? 16 + (k - 2) : 26 + (k - 12);
-  else {
-    c = k;
-    if (conv === 'la') { if (k === 2) c = 16; else if (k >= 3 && k <= 16) c = k - 1; }
-  }
+  else { c = k; if (conv === 'la') { if (k === 2) c = 16; else if (k >= 3 && k <= 16) c = k - 1; } }
   const block = z === 2 ? 's' : c < 2 ? 's' : c < 16 ? 'f' : c < 26 ? 'd' : 'p';
   const group = c < 2 ? c + 1 : c < 16 ? null : c - 13;
   return { p, c, block, group };
 }
-const els = SYM.map((s, i) => ({ z: i + 1, s, name: NAME[i], cat: category(i + 1) }));
+
+// ---------- Aufbau (§6.6 step 1) ----------
+const SPDF = 'spdf';
+const ORDER = '1s 2s 2p 3s 3p 4s 3d 4p 5s 4d 5p 6s 4f 5d 6p 7s 5f 6d 7p'.split(' ').map(t => ({ n: +t[0], l: SPDF.indexOf(t[1]) }));
+const cap = l => 2 * (2 * l + 1);
+const AUF = [];
+for (const sh of ORDER) for (let k = 0; k < cap(sh.l); k++) {
+  const half = 2 * sh.l + 1;
+  AUF.push({ n: sh.n, l: sh.l, k, ml: k < half ? sh.l - k : sh.l - (k - half), ms: k < half ? 0.5 : -0.5 });
+}
+const sub = a => a.n + SPDF[a.l];
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹', sup = n => String(n).split('').map(d => SUP[d]).join('');
+const fmt = s => s.replace(/([spdf])(\d+)/g, (m, a, b) => a + sup(b));
+function idealConfig(z) {
+  const core = [[86,'Rn'],[54,'Xe'],[36,'Kr'],[18,'Ar'],[10,'Ne'],[2,'He']].find(([c]) => c < z);
+  const out = core ? [`[${core[1]}]`] : [];
+  let cum = 0;
+  for (const sh of ORDER) {
+    if (cum >= z) break;
+    const cnt = Math.min(cap(sh.l), z - cum);
+    if (!core || cum >= core[0]) out.push(`${sh.n}${SPDF[sh.l]}${sup(cnt)}`);
+    cum += cnt;
+  }
+  return out.join(' ');
+}
+
+const els = SYM.map((s, i) => ({ z: i + 1, s, name: NAME[i], cat: category(i + 1), a: AUF[i] }));
+
+// ---------- data checks (spec §4, §10 tests 1, 2, 6, 8) ----------
 const problems = [];
-if (els.length !== 118 || NAME.length !== 118) problems.push(`expected 118 elements, have ${els.length}/${NAME.length}`);
+if (els.length !== 118 || NAME.length !== 118 || AUF.length !== 118) problems.push(`expected 118, have ${els.length}/${NAME.length}/${AUF.length}`);
 if (new Set(SYM).size !== SYM.length) problems.push('duplicate symbols');
 for (const conv of ['lu','la']) {
   const cells = new Set(els.map(e => { const q = place(e.z, conv); return q.p * 32 + q.c; }));
-  if (cells.size !== els.length) problems.push(`cell collision under ${conv} convention`);
+  if (cells.size !== els.length) problems.push(`cell collision under ${conv}`);
 }
-const perPeriod = [0,0,0,0,0,0,0]; els.forEach(e => perPeriod[place(e.z,'lu').p-1]++);
-if (perPeriod.join() !== '2,8,8,18,18,32,32') problems.push('period counts ' + perPeriod.join());
+const perP = [0,0,0,0,0,0,0]; els.forEach(e => perP[place(e.z,'lu').p - 1]++);
+if (perP.join() !== '2,8,8,18,18,32,32') problems.push('period counts ' + perP.join());
+const spot = (z, n, l, k, ml, ms) => { const a = AUF[z-1]; if (a.n !== n || a.l !== l || a.k !== k || (ml !== undefined && (a.ml !== ml || a.ms !== ms))) problems.push('Aufbau spot check failed for Z=' + z); };
+spot(1,1,0,0); spot(26,3,2,5,2,-0.5); spot(57,4,3,0); spot(71,5,2,0); spot(118,7,1,5);
+if (new Set(AUF.map(a => `${a.n}${a.l}${a.k}`)).size !== 118) problems.push('duplicate (n, ℓ, k)');
 
-// ---------- geometry (spec §6) ----------
+// ---------- geometry parameters ----------
 const W = 1, H = 1, D = 0.14;
-const SLOT = 1.1 * W, R = 32 * SLOT / (2 * Math.PI), PITCH = 1.3 * H;
-const YH = 3.5 * PITCH; // centres the helix vertically
-const up = new THREE.Vector3(0,1,0);
+const SLOT = 1.1 * W, R = 32 * SLOT / (2 * Math.PI), PITCH = 1.3 * H, YH = 3.5 * PITCH;
+const DEFAULTS = { dr: 1.5, latS: 50, latP: 15, latD: -15, latF: -45, offS: 0, offP: 10, offD: 18, offF: 12, drho: 1.6, hd: 6, hf: 8, span: 1, arch: 0.5 };
+const P = { ...DEFAULTS };
+const SLIDERS = [
+  ['Quantum numbers'],
+  ['dr', 'Δr', 1, 2.5, 0.05], ['latS', 's latitude', -80, 80, 1], ['latP', 'p latitude', -80, 80, 1],
+  ['latD', 'd latitude', -80, 80, 1], ['latF', 'f latitude', -80, 80, 1],
+  ['offS', 's offset', 0, 180, 1], ['offP', 'p offset', 0, 60, 1], ['offD', 'd offset', 0, 36, 1], ['offF', 'f offset', 0, 26, 1],
+  ['Orbital rings'],
+  ['drho', 'Δρ', 1, 2.5, 0.05], ['hd', 'd height', 1, 12, 0.25], ['hf', 'f height', 1, 14, 0.25],
+  ['span', 'Arch width', 0.5, 1, 0.05], ['arch', 'Arch shape', 0.2, 1, 0.05],
+];
+// span: share of the gap between groups 2 and 13 each ribbon covers (spec: 0.5, d and f each take half).
+// arch: profile exponent, y = H·sin(πt)^arch (spec: 1, a plain sine; lower flattens the top).
+
+const up = new V3(0, 1, 0), origin = new V3();
+const qY = a => new Q().setFromAxisAngle(up, a);
+const facing = u => new Q().setFromRotationMatrix(new THREE.Matrix4().lookAt(u, origin, up));
+const lat = l => deg([P.latS, P.latP, P.latD, P.latF][l]);
+const off = l => deg([P.offS, P.offP, P.offD, P.offF][l]);
+function dirQN(l, k) {
+  const th = 2 * Math.PI * (k + 0.5) / cap(l) + off(l), ph = lat(l);
+  return new V3(Math.cos(ph) * Math.sin(th), Math.sin(ph), Math.cos(ph) * Math.cos(th));
+}
+
+// ArcSampler: points on a ribbon arch spaced evenly by arc length.
+function arcPoint(rho, ta, tb, hh, t) {
+  const th = ta + (tb - ta) * t;
+  return new V3(rho * Math.sin(th), hh * Math.pow(Math.sin(Math.PI * t), P.arch), rho * Math.cos(th));
+}
+const arcCache = new Map();
+function arcSample(rho, ta, tb, hh, count) {
+  const key = [rho, ta, tb, hh, count, P.arch].join();
+  if (arcCache.has(key)) return arcCache.get(key);
+  const N = 400, len = [0];
+  let prev = arcPoint(rho, ta, tb, hh, 0);
+  for (let i = 1; i <= N; i++) { const p = arcPoint(rho, ta, tb, hh, i / N); len.push(len[i-1] + p.distanceTo(prev)); prev = p; }
+  const total = len[N], out = [];
+  // count tiles at (i+1)/(count+1) of the length, leaving a gap at both ends so the arch clears the main-group tiles
+  for (let i = 0; i < count; i++) {
+    const s = total * (i + 1) / (count + 1);
+    let j = 1; while (len[j] < s) j++;
+    const t = (j - 1 + (s - len[j-1]) / (len[j] - len[j-1])) / N;
+    out.push({ pos: arcPoint(rho, ta, tb, hh, t), th: ta + (tb - ta) * t, s });
+  }
+  if (arcCache.size > 200) arcCache.clear();
+  arcCache.set(key, out);
+  return out;
+}
+
 const LAYOUTS = {
+  quantum(e) {
+    const a = e.a, u = dirQN(a.l, a.k);
+    return { pos: u.clone().multiplyScalar(a.n * P.dr), rot: facing(u) };
+  },
+  rings(e, q) {
+    const rho = q.p * P.drho, t1 = 2 * Math.PI / 8, t2 = 2 * t1, w = (t2 - t1) * P.span;
+    if (q.block === 's' || q.block === 'p') {
+      const j = q.c < 2 ? q.c : q.c - 24, th = 2 * Math.PI * j / 8;
+      return { pos: new V3(rho * Math.sin(th), 0, rho * Math.cos(th)), rot: qY(th).multiply(new Q().setFromAxisAngle(new V3(1,0,0), -Math.PI / 2)) };
+    }
+    const d = q.block === 'd';
+    const pts = d ? arcSample(rho, t2 - w, t2, P.hd, 10) : arcSample(rho, t1, t1 + w, -P.hf, 14);
+    const pt = pts[d ? q.c - 16 : q.c - 2];
+    return { pos: pt.pos.clone(), rot: qY(pt.th) };
+  },
   helix(e, q) {
     const th = 2 * Math.PI * q.c / 32;
-    return { pos: new THREE.Vector3(R * Math.sin(th), (q.p - 1 + q.c / 32) * PITCH - YH, R * Math.cos(th)),
-             rot: new THREE.Quaternion().setFromAxisAngle(up, th) };
+    return { pos: new V3(R * Math.sin(th), (q.p - 1 + q.c / 32) * PITCH - YH, R * Math.cos(th)), rot: qY(th) };
   },
-  long(e, q) {
-    return { pos: new THREE.Vector3((q.c - 15.5) * SLOT, (3 - (q.p - 1)) * PITCH, 0), rot: new THREE.Quaternion() };
-  },
+  long(e, q) { return { pos: new V3((q.c - 15.5) * SLOT, (3 - (q.p - 1)) * PITCH, 0), rot: new Q() }; },
   std(e, q) {
-    let col, row;
-    if (q.block === 'f') { col = (q.c - 2) + 2; row = 7.6 + (q.p - 6); }
-    else { col = q.group - 1; row = q.p - 1; }
-    return { pos: new THREE.Vector3((col - 8.5) * SLOT, (4.3 - row) * PITCH, 0), rot: new THREE.Quaternion() };
+    const f = q.block === 'f', col = f ? q.c : q.group - 1, row = f ? 7.6 + (q.p - 6) : q.p - 1;
+    return { pos: new V3((col - 8.5) * SLOT, (4.3 - row) * PITCH, 0), rot: new Q() };
   },
 };
+const VIEW_DIR = { quantum: new V3(0.25, 0.45, 1), rings: new V3(0.2, 1.3, 1), helix: new V3(0, 0.22, 1), long: new V3(0, 0, 1), std: new V3(0, 0, 1) };
+const FLAT = { long: 1, std: 1 };
 
 // ---------- scene ----------
 const view = document.getElementById('view');
@@ -164,19 +298,17 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
 scene.add(new THREE.AmbientLight(0xffffff, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(6, 10, 12); scene.add(sun);
 const root = new THREE.Group(); scene.add(root);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.enablePan = false;
-controls.minDistance = 4; controls.maxDistance = 90;
-controls.minPolarAngle = 0.15; controls.maxPolarAngle = Math.PI - 0.15;
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = false;
+controls.minDistance = 3; controls.maxDistance = 120;
+controls.minPolarAngle = 0.05; controls.maxPolarAngle = Math.PI - 0.05;
 controls.autoRotateSpeed = 1.2;
 
-// face texture: white ground, dark text; material.color tints the ground
 function faceTexture(e) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d');
@@ -190,94 +322,176 @@ function faceTexture(e) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+const labelTex = new Map();
+function label(text, size = 0.55) {
+  if (!labelTex.has(text)) {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+    const g = cv.getContext('2d');
+    g.font = '600 44px Archivo, system-ui, sans-serif'; g.fillStyle = '#8f98aa'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 64, 34);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; labelTex.set(text, t);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex.get(text), transparent: true, depthWrite: false }));
+  s.scale.set(size * 2, size, 1);
+  return s;
+}
 
 const geo = new THREE.BoxGeometry(W, H, D);
 const tiles = [];
-const build = () => {
+function build() {
   for (const e of els) {
-    const side = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    const face = new THREE.MeshBasicMaterial({ map: faceTexture(e) });
-    const back = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const mk = M => new M({ color: 0xffffff, transparent: true });
+    const side = mk(THREE.MeshLambertMaterial), back = mk(THREE.MeshLambertMaterial);
+    const face = new THREE.MeshBasicMaterial({ map: faceTexture(e), transparent: true });
     const m = new THREE.Mesh(geo, [side, side, side, side, face, back]);
-    m.userData = { e, side, face, back };
+    m.userData = { e, mats: [side, face, back] };
     root.add(m); tiles.push(m);
   }
-};
-
-// group lines for the helix
-const lineMat = new THREE.LineBasicMaterial({ color: 0x8890a0, transparent: true, opacity: 0.35 });
-const lines = new THREE.Group(); root.add(lines);
-for (let c = 0; c < 32; c++) {
-  const th = 2 * Math.PI * c / 32, r = R - 0.15;
-  const y0 = (c / 32) * PITCH - YH - 0.6, y1 = (6 + c / 32) * PITCH - YH + 0.6;
-  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(r*Math.sin(th), y0, r*Math.cos(th)), new THREE.Vector3(r*Math.sin(th), y1, r*Math.cos(th))]);
-  lines.add(new THREE.Line(g, lineMat));
 }
+
+// ---------- guides (§6.9) ----------
+const guideMat = new THREE.LineBasicMaterial({ color: 0x8890a0, transparent: true, opacity: 0.35, depthWrite: false });
+const shellMat = new THREE.MeshBasicMaterial({ color: 0x8aa0d0, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide });
+const guides = { quantum: new THREE.Group(), rings: new THREE.Group(), helix: new THREE.Group() };
+Object.values(guides).forEach(g => root.add(g));
+const seg = (a, b) => new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), guideMat);
+const loop = (rad, y) => {
+  const pts = []; for (let i = 0; i <= 96; i++) { const t = 2 * Math.PI * i / 96; pts.push(new V3(rad * Math.sin(t), y, rad * Math.cos(t))); }
+  return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), guideMat);
+};
+function clearGroup(g) { g.traverse(o => { if (o.geometry && o.geometry !== geo) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); }); g.clear(); }
+function buildGuides() {
+  // quantum: shell spheres, subshell rings, group rays
+  const gq = guides.quantum; clearGroup(gq);
+  for (let n = 1; n <= 7; n++) gq.add(new THREE.Mesh(new THREE.SphereGeometry(n * P.dr, 48, 24), shellMat));
+  for (const sh of ORDER) {
+    const r = sh.n * P.dr, ph = lat(sh.l);
+    gq.add(loop(r * Math.cos(ph), r * Math.sin(ph)));
+    const lb = label(sh.n + SPDF[sh.l], 0.45), th = off(sh.l);
+    lb.position.set(r * Math.cos(ph) * Math.sin(th), r * Math.sin(ph) + 0.4, r * Math.cos(ph) * Math.cos(th));
+    gq.add(lb);
+  }
+  const reach = { 0: 7, 1: 7, 2: 6, 3: 5 };
+  for (let l = 0; l < 4; l++) for (let k = 0; k < cap(l); k++) {
+    const u = dirQN(l, k), end = u.clone().multiplyScalar(reach[l] * P.dr + 0.9);
+    gq.add(seg(origin, end));
+    const grp = l === 0 ? 1 + k : l === 1 ? 13 + k : l === 2 ? 3 + k : null;
+    if (grp) { const lb = label(String(grp)); lb.position.copy(u.clone().multiplyScalar(reach[l] * P.dr + 1.4)); gq.add(lb); }
+  }
+  // rings: period circles and the eight main-group rays
+  const gr = guides.rings; clearGroup(gr);
+  for (let p = 1; p <= 7; p++) gr.add(loop(p * P.drho, 0));
+  [1, 2, 13, 14, 15, 16, 17, 18].forEach((g, j) => {
+    const th = 2 * Math.PI * j / 8, u = new V3(Math.sin(th), 0, Math.cos(th));
+    gr.add(seg(origin, u.clone().multiplyScalar(7 * P.drho + 0.8)));
+    const lb = label(String(g)); lb.position.copy(u.multiplyScalar(7 * P.drho + 1.4)); gr.add(lb);
+  });
+  // helix: one vertical line per long-form column
+  const gh = guides.helix; clearGroup(gh);
+  for (let c = 0; c < 32; c++) {
+    const th = 2 * Math.PI * c / 32, r = R - 0.15;
+    gh.add(seg(new V3(r * Math.sin(th), (c / 32) * PITCH - YH - 0.6, r * Math.cos(th)), new V3(r * Math.sin(th), (6 + c / 32) * PITCH - YH + 0.6, r * Math.cos(th))));
+  }
+}
+
+// ---------- filling path (§6.8) ----------
+const pathGeo = new THREE.BufferGeometry();
+pathGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(118 * 3), 3));
+const pathLine = new THREE.Line(pathGeo, new THREE.LineBasicMaterial({ color: 0xff5c8a, transparent: true, opacity: 0.95, depthTest: false }));
+pathLine.renderOrder = 10; pathLine.visible = false; root.add(pathLine);
 
 // ---------- state ----------
-const state = { layout: 'helix', color: 'cat', conv: 'lu', sel: null };
-let anim = null, camAnim = null;
-const ease = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const state = { layout: 'quantum', color: 'cat', conv: 'lu', sel: null, path: false, z: 1, playing: false, speed: 1 };
+let anim = null, camAnim = null, stepAcc = 0, closest = null;
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const targets = () => tiles.map(m => LAYOUTS[state.layout](m.userData.e, place(m.userData.e.z, state.conv)));
 
-function targets() {
-  return tiles.map(m => LAYOUTS[state.layout](m.userData.e, place(m.userData.e.z, state.conv)));
+function measure(tg) {
+  let best = { d: Infinity };
+  for (let i = 0; i < tg.length; i++) for (let j = i + 1; j < tg.length; j++) {
+    const d = tg[i].pos.distanceTo(tg[j].pos);
+    if (d < best.d) best = { d, a: els[i].s, b: els[j].s };
+  }
+  closest = best;
 }
+
 function applyColors() {
   for (const m of tiles) {
-    const e = m.userData.e;
-    const hex = state.color === 'cat' ? CATS[e.cat][1] : BLOCKS[place(e.z, state.conv).block][1];
-    const c = new THREE.Color(hex);
-    m.userData.face.color.copy(c);
-    m.userData.side.color.copy(c).multiplyScalar(0.7);
-    m.userData.back.color.copy(c).multiplyScalar(0.55);
+    const e = m.userData.e, [side, face, back] = m.userData.mats;
+    const c = new THREE.Color(state.color === 'cat' ? CATS[e.cat][1] : BLOCKS[place(e.z, state.conv).block][1]);
+    face.color.copy(c); side.color.copy(c).multiplyScalar(0.7); back.color.copy(c).multiplyScalar(0.55);
   }
   const set = state.color === 'cat' ? CATS : BLOCKS;
-  const conv = state.conv === 'lu' ? 'Group 3: Sc, Y, Lu, Lr (IUPAC 2021)' : 'Group 3: Sc, Y, La, Ac';
+  const conv = state.layout === 'quantum' ? 'Group 3: Madelung order (same as Lu/Lr); setting ignored here'
+    : state.conv === 'lu' ? 'Group 3: Sc, Y, Lu, Lr (IUPAC 2021)' : 'Group 3: Sc, Y, La, Ac';
   document.getElementById('legend').innerHTML =
-    Object.values(set).map(([n, c]) => `<span class="key"><i style="background:${c}"></i>${n}</span>`).join(' ') +
-    ` <span class="key">· ${conv}</span>`;
+    Object.values(set).map(([n, c]) => `<span class="key"><i style="background:${c}"></i>${n}</span>`).join(' ') + ` <span class="key">· ${conv}</span>`;
+  document.getElementById('g3').setAttribute('aria-disabled', state.layout === 'quantum');
+}
+
+function refreshTiles() {
+  for (const m of tiles) {
+    const z = m.userData.e.z;
+    const cur = state.path && z === state.z, dim = state.path && z > state.z;
+    m.scale.setScalar(cur ? 1.3 : m === state.sel ? 1.15 : 1);
+    m.userData.mats.forEach(mt => { mt.opacity = dim ? 0.15 : 1; mt.depthWrite = !dim; });
+  }
+  pathLine.visible = state.path;
+  pathGeo.setDrawRange(0, state.z);
+}
+
+function showGuides() {
+  const on = document.getElementById('guides').checked && !anim;
+  for (const k in guides) guides[k].visible = on && state.layout === k;
 }
 
 function fitView(tg, instant) {
-  const box = new THREE.Box3();
-  tg.forEach(t => box.expandByPoint(t.pos));
-  const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const hw = size.x / 2 + 0.8, hh = size.y / 2 + 0.8;
-  const d = Math.max(hh / tan, hw / (tan * camera.aspect)) * 1.04 + box.max.z - ctr.z;
-  const dir = state.layout === 'helix' ? new THREE.Vector3(0, 0.22, 1).normalize() : new THREE.Vector3(0, 0, 1);
-  const pos = ctr.clone().add(dir.multiplyScalar(d));
+  const box = new THREE.Box3(); tg.forEach(t => box.expandByPoint(t.pos));
+  const ctr = box.getCenter(new V3());
+  const tan = Math.tan(deg(camera.fov / 2));
+  let d;
+  if (FLAT[state.layout]) {
+    const size = box.getSize(new V3());
+    d = Math.max((size.y / 2 + 0.8) / tan, (size.x / 2 + 0.8) / (tan * camera.aspect)) * 1.04;
+  } else {
+    const rad = Math.max(...tg.map(t => t.pos.distanceTo(ctr))) + 0.8;
+    d = rad / Math.sin(Math.atan(tan * Math.min(1, camera.aspect))) * 0.92;
+  }
+  const pos = ctr.clone().add(VIEW_DIR[state.layout].clone().normalize().multiplyScalar(d));
   if (instant) { camera.position.copy(pos); controls.target.copy(ctr); controls.update(); return; }
   camAnim = { t0: performance.now(), p0: camera.position.clone(), p1: pos, c0: controls.target.clone(), c1: ctr };
 }
 
-function goTo(instant) {
+function goTo(mode) { // mode: 'animate' | 'instant' | 'retune' (instant, keep camera)
   const tg = targets();
-  lines.visible = false;
-  if (instant) {
-    tiles.forEach((m, i) => { m.position.copy(tg[i].pos); m.quaternion.copy(tg[i].rot); });
-    lines.visible = state.layout === 'helix' && document.getElementById('lines').checked;
-  } else {
+  measure(tg);
+  if (mode === 'animate') {
     anim = { t0: performance.now(), from: tiles.map(m => ({ pos: m.position.clone(), rot: m.quaternion.clone() })), to: tg };
+  } else {
+    tiles.forEach((m, i) => { m.position.copy(tg[i].pos); m.quaternion.copy(tg[i].rot); });
   }
-  fitView(tg, instant);
+  showGuides();
+  if (mode !== 'retune') fitView(tg, mode === 'instant');
 }
 
-// ---------- selection ----------
+// ---------- selection + details ----------
 const info = document.getElementById('info');
 function select(m) {
-  if (state.sel) state.sel.scale.setScalar(1);
-  state.sel = m;
+  state.sel = m; refreshTiles();
   if (!m) { info.hidden = true; return; }
-  m.scale.setScalar(1.15);
-  const e = m.userData.e, q = place(e.z, state.conv);
+  const e = m.userData.e, q = place(e.z, state.conv), a = e.a;
+  const real = REAL[e.z];
   const rows = [
     ['Category', CATS[e.cat][0]], ['Block', q.block], ['Period', q.p], ['Group', q.group ?? '— (f-block)'],
-    ['Long-form column', q.c], ['Helix angle', (360 * q.c / 32).toFixed(2) + '°'],
+    ['Added electron', `${sub(a)}, k = ${a.k}`],
+    ['n, ℓ, mℓ, ms', `${a.n}, ${a.l}, ${a.ml > 0 ? '+' : ''}${a.ml}, ${a.ms > 0 ? '+½' : '−½'}`],
+    ['Idealized', idealConfig(e.z)],
+    ['Real', real ? `<span class="exc">${fmt(real)} (exception)</span>` : 'same as idealized'],
+    ['Long-form column', q.c],
   ];
   info.innerHTML = `<button class="x" aria-label="Close">×</button>
     <div class="big"><span class="sym">${e.s}</span><span><span class="nm">${e.name}</span><br>Atomic number ${e.z}</span></div>
-    <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   info.hidden = false;
   info.querySelector('.x').onclick = () => select(null);
 }
@@ -287,7 +501,7 @@ renderer.domElement.addEventListener('pointerdown', ev => { down = { x: ev.clien
 renderer.domElement.addEventListener('pointerup', ev => {
   if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 6) return;
   const now = performance.now();
-  if (now - lastTap < 320) { lastTap = 0; fitView(targets()); return; } // double-tap / double-click resets
+  if (now - lastTap < 320) { lastTap = 0; fitView(targets()); return; }
   lastTap = now;
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
@@ -296,8 +510,30 @@ renderer.domElement.addEventListener('pointerup', ev => {
   select(hit ? hit.object : null);
 });
 
-// ---------- controls ----------
-function seg(id, key, after) {
+// ---------- filling path controls ----------
+const zIn = document.getElementById('z'), playBtn = document.getElementById('play'), pathBox = document.getElementById('path'), capEl = document.getElementById('cap');
+function setZ(z, showPath = true) {
+  state.z = Math.min(118, Math.max(1, z));
+  if (showPath && !state.path) { state.path = true; pathBox.checked = true; }
+  zIn.value = state.z;
+  const e = els[state.z - 1], a = e.a, prev = state.z > 1 ? sub(els[state.z - 2].a) : null;
+  const step = prev && prev !== sub(a) ? `<b>${prev} → ${sub(a)}</b>` : `filling <b>${sub(a)}</b>`;
+  capEl.innerHTML = `<b>${e.s}</b> ${e.name} (${e.z}) · ${step} · ${idealConfig(e.z)}`;
+  refreshTiles();
+}
+function setPlaying(on) {
+  state.playing = on; playBtn.textContent = on ? '❚❚' : '▶';
+  playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play filling order');
+  if (on) { if (state.z >= 118) setZ(1); else setZ(state.z); stepAcc = 0; }
+}
+playBtn.onclick = () => setPlaying(!state.playing);
+zIn.oninput = () => { setPlaying(false); setZ(+zIn.value); };
+document.getElementById('speed').onchange = ev => { state.speed = +ev.target.value; };
+pathBox.onchange = () => { state.path = pathBox.checked; if (!state.path) setPlaying(false); refreshTiles(); if (state.path) setZ(state.z); };
+
+// ---------- header controls ----------
+document.getElementById('layout').onchange = ev => { state.layout = ev.target.value; applyColors(); goTo('animate'); };
+function segCtl(id, key, after) {
   const box = document.getElementById(id);
   box.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
@@ -306,18 +542,38 @@ function seg(id, key, after) {
     after();
   });
 }
-seg('layouts', 'layout', () => goTo(false));
-seg('colors', 'color', applyColors);
-seg('g3', 'conv', () => { applyColors(); goTo(false); if (state.sel) select(state.sel); });
-document.getElementById('lines').onchange = ev => { lines.visible = ev.target.checked && state.layout === 'helix' && !anim; };
+segCtl('colors', 'color', applyColors);
+segCtl('g3', 'conv', () => { applyColors(); goTo('animate'); if (state.sel) select(state.sel); });
+document.getElementById('guides').onchange = showGuides;
 document.getElementById('spin').onchange = ev => { controls.autoRotate = ev.target.checked; };
 addEventListener('keydown', ev => {
-  if (ev.target.closest('input')) return;
-  const map = { '1': 'helix', '2': 'long', '3': 'std' };
-  if (map[ev.key]) document.querySelector(`#layouts [data-v=${map[ev.key]}]`).click();
-  if (ev.key === '0') fitView(targets());
-  if (ev.key === 'Escape') select(null);
+  if (ev.target.closest('input[type=range], select, details')) return;
+  const keys = ['quantum', 'rings', 'helix', 'long', 'std'];
+  if (ev.key >= '1' && ev.key <= '5') { const sel = document.getElementById('layout'); sel.value = keys[+ev.key - 1]; sel.onchange({ target: sel }); }
+  else if (ev.key === '0') fitView(targets());
+  else if (ev.key === 'Escape') select(null);
+  else if (ev.key === ' ') { ev.preventDefault(); setPlaying(!state.playing); }
+  else if (ev.key === 'ArrowRight') { setPlaying(false); setZ(state.z + 1); }
+  else if (ev.key === 'ArrowLeft') { setPlaying(false); setZ(state.z - 1); }
 });
+
+// ---------- tuning panel ----------
+const slBox = document.getElementById('sliders');
+slBox.innerHTML = SLIDERS.map(s => s.length === 1 ? `<div class="sl h">${s[0]}</div>` :
+  `<label class="sl"><span>${s[1]}</span><input type="range" id="p-${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}" value="${P[s[0]]}"><output id="o-${s[0]}">${P[s[0]]}</output></label>`).join('');
+function syncSliders() { for (const s of SLIDERS) if (s.length > 1) { document.getElementById('p-' + s[0]).value = P[s[0]]; document.getElementById('o-' + s[0]).textContent = P[s[0]]; } }
+slBox.addEventListener('input', ev => {
+  const key = ev.target.id.slice(2); P[key] = +ev.target.value;
+  document.getElementById('o-' + key).textContent = P[key];
+  buildGuides(); anim = null; goTo('retune');
+});
+document.getElementById('reset').onclick = () => { Object.assign(P, DEFAULTS); syncSliders(); buildGuides(); anim = null; goTo('retune'); };
+document.getElementById('copy').onclick = async ev => {
+  const b = ev.currentTarget;
+  try { await navigator.clipboard.writeText(JSON.stringify(P)); b.textContent = 'Copied'; }
+  catch { b.textContent = 'Copy failed'; }
+  setTimeout(() => { b.textContent = 'Copy values'; }, 1500);
+};
 
 // ---------- resize + loop ----------
 function resize() {
@@ -327,9 +583,10 @@ function resize() {
 }
 const ro = new ResizeObserver(resize); ro.observe(view);
 
-const stats = document.getElementById('stats');
-let frames = 0, fpsT = performance.now();
-function loop(now) {
+const stats = document.getElementById('stats'), pathPos = pathGeo.attributes.position;
+let frames = 0, fpsT = performance.now(), last = performance.now(), fps = 0;
+function frame(now) {
+  const dt = now - last; last = now;
   if (anim) {
     let done = true;
     tiles.forEach((m, i) => {
@@ -339,7 +596,7 @@ function loop(now) {
       m.position.lerpVectors(anim.from[i].pos, anim.to[i].pos, t);
       m.quaternion.slerpQuaternions(anim.from[i].rot, anim.to[i].rot, t);
     });
-    if (done) { anim = null; lines.visible = state.layout === 'helix' && document.getElementById('lines').checked; }
+    if (done) { anim = null; showGuides(); }
   }
   if (camAnim) {
     const t = Math.min((now - camAnim.t0) / 900, 1), k = ease(t);
@@ -347,19 +604,29 @@ function loop(now) {
     controls.target.lerpVectors(camAnim.c0, camAnim.c1, k);
     if (t >= 1) camAnim = null;
   }
+  if (state.playing) {
+    stepAcc += dt * state.speed;
+    if (stepAcc >= 250) { stepAcc = 0; if (state.z >= 118) setPlaying(false); else setZ(state.z + 1); }
+  }
+  if (state.path) { tiles.forEach((m, i) => pathPos.setXYZ(i, m.position.x, m.position.y, m.position.z)); pathPos.needsUpdate = true; }
   controls.update();
   renderer.render(scene, camera);
   frames++;
-  if (now - fpsT > 1000) { stats.textContent = `${Math.round(frames * 1000 / (now - fpsT))} fps · R ${R.toFixed(2)} · pitch ${PITCH.toFixed(2)}`; frames = 0; fpsT = now; }
-  requestAnimationFrame(loop);
+  if (now - fpsT > 1000) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; }
+  if (closest && frames % 10 === 0) {
+    const bad = closest.d < 0.9 * W;
+    stats.innerHTML = `${fps} fps · closest pair <span class="${bad ? 'bad' : ''}">${closest.d.toFixed(2)} (${closest.a}–${closest.b})${bad ? ' below 0.9' : ''}</span>`;
+  }
+  requestAnimationFrame(frame);
 }
 
 const start = () => {
-  build(); applyColors(); resize(); goTo(true);
+  build(); buildGuides(); applyColors(); resize(); goTo('instant'); setZ(1, false);
+  capEl.textContent = 'Play to watch the subshells fill in order, or drag the slider.';
   const msg = document.getElementById('msg');
   if (problems.length) msg.textContent = 'Data check failed: ' + problems.join('; ');
   else msg.remove();
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 };
 document.fonts.load('800 112px Archivo').catch(() => {}).finally(start);
 }
