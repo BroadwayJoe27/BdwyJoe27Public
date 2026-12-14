@@ -18,24 +18,41 @@ struct LayoutPicker: View {
     }
 }
 
-/// Controls laid over the 3D view on iPhone. On the Mac they live in the window toolbar instead.
+/// Controls laid over the 3D view: on iPhone the layout menu and view options at the top; on both,
+/// the filling-path bar at the bottom while it is on. The Mac's other controls are in the toolbar.
 struct ControlsView: View {
-    let model: TableModel
+    @Bindable var model: TableModel
 
     var body: some View {
-        #if os(iOS)
         VStack {
-            LayoutPicker(model: model)
-                .padding(.horizontal, 8)
-                .background(.regularMaterial, in: Capsule())
-                .padding(.top, 8)
+            #if os(iOS)
+            HStack(spacing: 8) {
+                LayoutPicker(model: model)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .background(.regularMaterial, in: Capsule())
+                Menu {
+                    OverlayToggles(model: model)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 36, height: 36)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel("View options")
+            }
+            .padding(.top, 8)
+            #endif
             Spacer()
+            if model.showFillingPath {
+                FillingPathBar(model: model)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
-        #endif
+        .animation(.easeInOut(duration: 0.2), value: model.showFillingPath)
     }
 }
 
-/// ⌘1–⌘5 switch layouts and ⌘0 resets the view (spec §8), on the Mac and on iPad with a keyboard.
+/// ⌘1–⌘5 switch layouts, ⌘0 resets the view, and the filling path plays from the keyboard (spec §8).
 struct LayoutCommands: Commands {
     let model: TableModel
 
@@ -51,6 +68,26 @@ struct LayoutCommands: Commands {
             Button("Deselect") { model.selectedNumber = nil }
                 .keyboardShortcut(.escape, modifiers: [])
                 .disabled(model.selectedNumber == nil)
+            Divider()
+            Toggle("Show Guides", isOn: Bindable(model).showGuides)
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+        }
+        // Space plays and pauses, ← and → step (spec §8).
+        CommandMenu("Filling Path") {
+            Toggle("Show Filling Path", isOn: Bindable(model).showFillingPath)
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+            Divider()
+            Button(model.isPlaying ? "Pause" : "Play") { model.togglePlaying() }
+                .keyboardShortcut(.space, modifiers: [])
+            Button("Step Back") { model.stepFillingPath(by: -1) }
+                .keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Step Forward") { model.stepFillingPath(by: 1) }
+                .keyboardShortcut(.rightArrow, modifiers: [])
+            Picker("Speed", selection: Bindable(model).playbackSpeed) {
+                ForEach(FillingPlayback.speeds, id: \.self) { speed in
+                    Text(FillingPathBar.speedText(speed)).tag(speed)
+                }
+            }
         }
     }
 }

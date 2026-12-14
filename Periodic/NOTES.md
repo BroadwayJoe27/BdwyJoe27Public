@@ -147,3 +147,33 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   the four properties ("No data" where missing). Text is built by `ElementDetails` (pure, tested).
 - 55 tests pass. Checked on the Mac (click select, inspector, orbit, scroll zoom, ⌘0, double-click,
   Escape) and the iPhone 17 simulator (tap select, sheet, orbit, pinch, double-tap).
+
+## Milestone 6: filling path and guides
+
+- **Filling path:** 117 short cylinders (`MeshResource.generateCylinder`, one shared mesh, unlit pink)
+  from each tile to the next, reshaped every frame while tiles morph, so the path rides along with
+  the morph. Segments past the current element are hidden. The current element scales to 1.3 (the
+  selection's 1.15 otherwise); later elements fade to 15% with `OpacityComponent`.
+- **Playback** lives in `FillingPlayback` (pure, tested): 0.25 s per element at 1×, also 0.5× and 2×;
+  it stops at Og, and Play from Og starts again at H. Scrubbing or stepping pauses. The model mirrors
+  only the current element and play state into observable properties, so SwiftUI isn't redrawn on
+  every frame.
+- **Caption:** element, "4s → 3d" (in pink) when a new subshell starts or "filling 3d", and the
+  idealized configuration. Tests check the path really drops inward at 4s → 3d, 6s → 4f and 7s → 5f
+  in the quantum-number model.
+- **Controls:** a bar at the bottom while the path is on (play/pause, scrubber, speed, close). Mac:
+  toolbar toggles, a **Filling Path** menu (⇧⌘F show, Space play/pause, ←/→ step, speed) and
+  **Layout ▸ Show Guides** (⇧⌘G). iPhone: a ••• menu beside the layout menu with both toggles.
+- **Guides** (`GuideGeometry`, pure, tested): quantum model, 7 shell spheres at 6% opacity, a ring and
+  label per subshell, a ray per (ℓ, k) with group numbers 1–18; orbital rings, 7 period circles and 8
+  labelled main-group rays; helix, 32 column lines (unlabelled, as in the prototype). Flat tables have
+  none. Guides hide while tiles morph and return when they land. All of a layout's lines are one mesh
+  built from `TubeMesh` (`MeshDescriptor`); labels use `BillboardComponent` to face the camera.
+- **Translucent guides don't write depth** (`UnlitMaterial.writesDepth = false`): otherwise the shell
+  spheres hid every ring and ray inside them.
+- **Scene graph change:** tiles now sit under `TableScene.tilesRoot`; guides and the path are its
+  siblings. The orbit pivot and scroll-zoom centre use `tilesRoot`, so labels outside the table don't
+  shift them.
+- Not checked: dragging the scrubber on the Mac (background input can't move a SwiftUI slider);
+  Step, Play and Pause from the menu were checked there, and the scrubber on iPhone.
+- 64 tests pass.

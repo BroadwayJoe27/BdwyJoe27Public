@@ -6,7 +6,11 @@ import RealityKit
 @MainActor
 final class TableScene {
     let root = Entity()
+    /// The tiles and light only: what the orbit controls pivot around, without the guide labels.
+    let tilesRoot = Entity()
     let camera = Entity()
+    private let fillingPath: FillingPathRenderer
+    private let guideRenderer = GuideRenderer()
     private let store: ElementStore
     private let factory: ElementEntityFactory
     /// Index i holds element i + 1.
@@ -27,6 +31,12 @@ final class TableScene {
     /// Where the app last put the camera. If the camera is still there, the user hasn't orbited or zoomed.
     private var framedCameraPose: Pose?
     static let selectedScale: Float = 1.15
+    static let currentScale: Float = 1.3
+    static let dimmedOpacity: Float = 0.15
+
+    /// The filling path's current element, or nil when the path is hidden.
+    private(set) var fillingElement: Int?
+    private(set) var guidesShown = false
 
     init(store: ElementStore, layout: any TableLayout = QuantumNumberLayout(),
          coloring: TileColoring = .category, convention: Group3Convention = .luLr) {
@@ -35,12 +45,17 @@ final class TableScene {
         self.coloring = coloring
         self.convention = convention
         factory = ElementEntityFactory(elements: store.elements)
+        fillingPath = FillingPathRenderer(count: store.elements.count)
         root.name = "table"
+        tilesRoot.name = "tiles"
+        root.addChild(tilesRoot)
+        root.addChild(guideRenderer.entity)
+        root.addChild(fillingPath.entity)
 
         for element in store.elements {
             let tile = factory.makeEntity(for: element, color: coloring.color(for: element, convention: convention))
             tiles.append(tile)
-            root.addChild(tile)
+            tilesRoot.addChild(tile)
         }
         addLights()
         camera.components.set(PerspectiveCameraComponent(near: 0.1, far: 500, fieldOfViewInDegrees: Self.fieldOfView,
@@ -71,6 +86,7 @@ final class TableScene {
         }
         set(camera, to: cameraPose(for: layout))
         framedCameraPose = Self.pose(of: camera)
+        refreshOverlays()
     }
 
     /// Animates every tile, and the camera, from wherever they are now to `layout`.
@@ -81,6 +97,7 @@ final class TableScene {
         tileMorph = Morph(from: tiles.map(Self.pose(of:)), to: store.elements.map(layout.pose(for:)),
                           duration: duration, stagger: stagger)
         tileMorphTime = 0
+        guideRenderer.show(for: nil)   // guides return once the tiles have arrived
         resetCamera()
     }
 
@@ -96,7 +113,7 @@ final class TableScene {
     func zoom(by factor: Float) {
         guard factor.isFinite, factor > 0 else { return }
         cameraMorph = nil
-        let center = root.visualBounds(relativeTo: nil).center
+        let center = tilesRoot.visualBounds(relativeTo: nil).center
         let offset = camera.position(relativeTo: nil) - center
         let distance = simd_length(offset)
         guard distance > 1e-3 else { return }
@@ -132,7 +149,11 @@ final class TableScene {
             for index in tiles.indices {
                 set(tiles[index], to: morph.pose(at: index, time: tileMorphTime))
             }
-            if morph.isFinished(at: tileMorphTime) { tileMorph = nil }
+            if morph.isFinished(at: tileMorphTime) {
+                tileMorph = nil
+                refreshGuides()
+            }
+            if fillingElement != nil { updatePathGeometry() }
         }
         if let morph = cameraMorph {
             cameraMorphTime += deltaTime
@@ -159,15 +180,65 @@ final class TableScene {
 
     /// Highlights one tile (scale 1.15 and an accent edge), or none.
     func select(_ number: Int?) {
-        if let old = selectedNumber, tiles.indices.contains(old - 1) {
-            tiles[old - 1].scale = .one
+        let old = selectedNumber
+        if let old, tiles.indices.contains(old - 1) {
             factory.removeHighlight(from: tiles[old - 1])
         }
         selectedNumber = number
         if let number, tiles.indices.contains(number - 1) {
-            tiles[number - 1].scale = SIMD3(repeating: Self.selectedScale)
             factory.addHighlight(to: tiles[number - 1])
         }
+        for changed in [old, number].compactMap({ $0 }) { refreshScale(of: changed) }
+    }
+
+    private func refreshScale(of number: Int) {
+        guard tiles.indices.contains(number - 1) else { return }
+        let scale = number == fillingElement ? Self.currentScale : number == selectedNumber ? Self.selectedScale : 1
+        tiles[number - 1].scale = SIMD3(repeating: scale)
+    }
+
+    // MARK: Filling path and guides
+
+    /// Shows the filling path up to element `z` (nil hides it): the tube runs from H to the current
+    /// element, which is enlarged, and later elements fade back.
+    func setFillingPath(current z: Int?) {
+        let previous = fillingElement
+        fillingElement = z
+        fillingPath.entity.isEnabled = z != nil
+        if previous == nil || z == nil {
+            for (index, tile) in tiles.enumerated() { setDimmed(tile, z.map { index + 1 > $0 } ?? false) }
+        } else if let z, let previous, previous != z {
+            for number in min(previous, z)...max(previous, z) { setDimmed(tiles[number - 1], number > z) }
+        }
+        for number in [previous, z].compactMap({ $0 }) { refreshScale(of: number) }
+        if z != nil { updatePathGeometry() }
+    }
+
+    private func setDimmed(_ tile: ModelEntity, _ dimmed: Bool) {
+        if dimmed {
+            tile.components.set(OpacityComponent(opacity: Self.dimmedOpacity))
+        } else {
+            tile.components.remove(OpacityComponent.self)
+        }
+    }
+
+    private func updatePathGeometry() {
+        guard let z = fillingElement else { return }
+        fillingPath.update(positions: tiles.map(\.position), current: z)
+    }
+
+    func setGuides(visible: Bool) {
+        guidesShown = visible
+        refreshGuides()
+    }
+
+    private func refreshGuides() {
+        guideRenderer.show(for: guidesShown && tileMorph == nil ? layout : nil)
+    }
+
+    private func refreshOverlays() {
+        refreshGuides()
+        updatePathGeometry()
     }
 
     // MARK: Colour

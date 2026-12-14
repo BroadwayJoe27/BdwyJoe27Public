@@ -34,6 +34,62 @@ final class TableModel {
 
     @ObservationIgnored let store: ElementStore?
 
+    // MARK: Guides and filling path (spec §6.8–6.9)
+
+    var showGuides = true {
+        didSet { scene?.setGuides(visible: showGuides) }
+    }
+
+    var showFillingPath = false {
+        didSet {
+            guard showFillingPath != oldValue else { return }
+            if !showFillingPath { playback.pause() }
+            syncPlayback()
+        }
+    }
+
+    /// The filling path's current element. Mirrors `playback` so views update only when it changes,
+    /// not on every frame.
+    private(set) var fillingNumber = 1
+    private(set) var isPlaying = false
+    var playbackSpeed: Double = 1 {
+        didSet { playback.speed = playbackSpeed }
+    }
+    @ObservationIgnored private var playback = FillingPlayback()
+
+    var fillingElement: Element? { store?.element(number: fillingNumber) }
+
+    func togglePlaying() {
+        showFillingPath = true
+        playback.togglePlaying()
+        syncPlayback()
+    }
+
+    func scrubFillingPath(to number: Int) {
+        showFillingPath = true
+        playback.scrub(to: number)
+        syncPlayback()
+    }
+
+    func stepFillingPath(by count: Int) {
+        showFillingPath = true
+        playback.step(by: count)
+        syncPlayback()
+    }
+
+    /// Called every frame: moves playback on.
+    func tick(deltaTime: Double) {
+        guard isPlaying else { return }
+        playback.advance(by: deltaTime)
+        syncPlayback()
+    }
+
+    private func syncPlayback() {
+        if fillingNumber != playback.z { fillingNumber = playback.z }
+        if isPlaying != playback.isPlaying { isPlaying = playback.isPlaying }
+        scene?.setFillingPath(current: showFillingPath ? fillingNumber : nil)
+    }
+
     /// Glides the camera back to the layout's default view (⌘0, double-click, double-tap).
     func resetView() {
         scene?.resetCamera()
@@ -45,6 +101,7 @@ final class TableModel {
             self.store = store
             scene = TableScene(store: store, layout: LayoutKind.quantum.makeLayout(convention: .luLr))
             loadError = nil
+            scene?.setGuides(visible: showGuides)
         } catch {
             store = nil
             scene = nil

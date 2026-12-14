@@ -18,6 +18,9 @@ struct ContentView: View {
                 ToolbarItem(placement: .principal) {
                     LayoutPicker(model: model)
                 }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    OverlayToggles(model: model)
+                }
             }
             .inspector(isPresented: detailsShown) {
                 Group {
@@ -66,9 +69,10 @@ struct TableView: View {
             content.camera = .virtual
             content.add(scene.root)
             content.add(scene.camera)
-            content.cameraTarget = scene.root   // orbit and zoom around the middle of the table
+            content.cameraTarget = scene.tilesRoot   // orbit around the middle of the table
             model.frameUpdates = content.subscribe(to: SceneEvents.Update.self) { event in
                 scene.update(deltaTime: event.deltaTime)
+                model.tick(deltaTime: event.deltaTime)
             }
         }
         .realityViewCameraControls(.orbit)
