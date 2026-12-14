@@ -41,3 +41,36 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   period, block and group in the data file.
 - **Tests beyond the spec's 1–2:** current IUPAC names, property ranges, the validation failure paths,
   the expected empty columns, explicit placements for both Group 3 conventions, and the data-file cross-check.
+
+## Milestone 2: Aufbau and layouts
+
+- **Angle direction (deviation):** the spec writes angles as `(R cos θ, y, R sin θ)`. Seen from outside
+  the cylinder, that runs columns right to left. Every layout here uses `(R sin θ, y, R cos θ)` instead
+  (`Orientation.radial`), so columns read left to right and θ = 0 faces the default camera on +z. This is
+  a mirror image of the spec's formula; distances, rays and every test are unaffected. The quantum-number
+  direction is likewise `u = (cos φ sin θ, sin φ, cos φ cos θ)`.
+- **Centring:** all layouts are centred near the origin so morphs don't jump. The helix is shifted down by
+  3.5 rows (`HelixLayout.verticalOffset`); the flat tables put period 1 on top.
+- **Test 5 under La/Ac:** the helix height rises with atomic number under Lu/Lr. Under La/Ac it drops
+  twice, at Ce and Th, because La and Ac move to column 16, after the f-block. That's inherent to the
+  convention; a test pins down that these are the only two drops.
+- **Quantum-number ring offsets** (§6.6 leaves them to tuning): s 0°, p 10°, d 18°, f 12°. Other
+  defaults: Δr 1.5; latitudes s +50°, p +15°, d −15°, f −45°.
+- **Orbital-ring defaults** are the revised §6.7 values: Δρ 1.6, H_d 6, H_f 8, arches span the whole
+  gap, profile exponent 0.5.
+- **Configuration exceptions:** comparing the data file with idealized filling flags 20 elements: the
+  spec's 19 plus Lr (real configuration ends 7s² 7p¹). `Aufbau.isException` will drive the detail view.
+- **Tile orientation** is part of the layouts: helix and ribbon tiles face outward, quantum-number tiles
+  face along u, main-group ring tiles lie flat facing up with their tops toward the centre.
+
+### Default geometry and closest pairs (tile widths; the spec requires ≥ 0.9)
+
+| Layout | Lu/Lr | La/Ac |
+|---|---|---|
+| Quantum numbers | 1.500 (Pb–Fl), same for both: the model ignores the convention | |
+| Orbital rings | 1.167 (Mn–Fe) | 1.167 (Mn–Fe) |
+| Helix (R 5.602, pitch 1.3) | 1.099 (Se–Br) | 1.099 (Se–Br) |
+| 32-column table | 1.100 (C–N) | 1.100 (C–N) |
+| 18-column table | 1.100 (C–N) | 1.100 (C–N) |
+
+`LayoutTests.reportGeometry` prints this table during the test run (lines starting `REPORT`).
