@@ -200,3 +200,19 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
 - Colour logic moved to `Model/Coloring.swift` (pure, tested); `Rendering/ColorScheme.swift` only
   converts to RealityKit colours.
 - 72 tests pass.
+
+## Milestone 8 (partial): app icon, first install on a device
+
+- **Done:** the app icon only. Dark mode, accessibility (VoiceOver labels, Dynamic Type) and the
+  performance check from §11 M8 are still to do. Most keyboard shortcuts already came with M5–M7.
+- **Icon:** a three-turn helix of rounded tiles for H–Ge, in their category colours, with the pink
+  filling path through them, on a dark navy gradient. Drawn by `Tools/render_app_icon.py` (Pillow) from
+  `elements.json`; rerun it to change the design. iOS gets one full-bleed 1024 image (the system rounds
+  the corners); macOS gets the usual 16–512 @1x/@2x set, a rounded square on the Big Sur grid with a
+  shadow. It is a plain asset-catalog icon, not an Icon Composer `.icon`, so it has no Liquid Glass,
+  dark or tinted variants.
+- **Device install:** Release build signed automatically (team 774G4WJ84P), installed and launched on
+  the iPhone 17 with `devicectl`:
+  `xcodebuild build … -configuration Release -destination 'id=00008150-001D24142693401C' -allowProvisioningUpdates`,
+  then `xcrun devicectl device install app --device <id> PeriodicHelix.app`. With a free development
+  team the profile expires after 7 days; with a paid account it lasts a year.
