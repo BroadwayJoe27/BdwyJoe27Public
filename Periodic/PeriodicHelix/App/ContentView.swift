@@ -1,22 +1,45 @@
+import RealityKit
 import SwiftUI
 
-/// Placeholder until Milestone 3 adds the 3D scene: confirms the element data loads.
 struct ContentView: View {
-    private let status: String = {
+    let store: ElementStore?
+    let loadError: String?
+
+    init() {
         do {
-            let store = try ElementStore.bundled()
-            return "\(store.elements.count) elements loaded"
+            store = try ElementStore.bundled()
+            loadError = nil
         } catch {
-            return "Element data failed to load:\n\(error)"
+            store = nil
+            loadError = String(describing: error)
         }
-    }()
+    }
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text("Periodic Helix").font(.largeTitle.bold())
-            Text(status).foregroundStyle(.secondary)
+        if let store {
+            TableView(store: store)
+                .ignoresSafeArea()
+        } else {
+            VStack(spacing: 8) {
+                Text("Periodic Helix").font(.largeTitle.bold())
+                Text(loadError ?? "Element data failed to load").foregroundStyle(.secondary)
+            }
+            .padding()
         }
-        .padding()
+    }
+}
+
+/// The RealityView showing the table (Milestone 3: the quantum-number model, static).
+struct TableView: View {
+    let store: ElementStore
+
+    var body: some View {
+        RealityView { content in
+            let scene = TableScene(store: store)
+            content.camera = .virtual
+            content.add(scene.root)
+            content.add(scene.camera)
+        }
     }
 }
 

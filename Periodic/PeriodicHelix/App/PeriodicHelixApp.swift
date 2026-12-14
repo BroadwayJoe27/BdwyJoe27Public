@@ -6,5 +6,8 @@ struct PeriodicHelixApp: App {
         WindowGroup {
             ContentView()
         }
+        #if os(macOS)
+        .defaultSize(width: 1200, height: 860)
+        #endif
     }
 }

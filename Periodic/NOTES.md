@@ -74,3 +74,23 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
 | 18-column table | 1.100 (C–N) | 1.100 (C–N) |
 
 `LayoutTests.reportGeometry` prints this table during the test run (lines starting `REPORT`).
+
+## Milestone 3: static scene
+
+- **APIs checked against the installed SDK** (Xcode 26.6, iOS/macOS 26.5 SDK): `RealityView` with
+  `RealityViewCameraContent` (`camera = .virtual`), `MeshResource.generateBox(width:height:depth:cornerRadius:)`,
+  `MeshResource.generateText(_:extrusionDepth:font:…)`, `PerspectiveCameraComponent` (with
+  `fieldOfViewOrientation`), `DirectionalLight`, `InputTargetComponent`, `CollisionComponent` and
+  `realityViewCameraControls(.orbit)` (for Milestone 5) all exist as the spec names them, back to iOS 18 / macOS 15.
+- **`ColorScheme.swift` defines `TileColoring`**, not a type called `ColorScheme`, which would clash with
+  SwiftUI's `ColorScheme` in every view file.
+- **Rendering:** each tile is a rounded box (corner radius 0.08) with an unlit dark symbol and atomic
+  number on its face. The tile mesh, all 236 text meshes and one material per colour are made once, at
+  startup (`ElementEntityFactory`). Tiles already carry `InputTargetComponent` and `CollisionComponent`.
+- **Lighting:** RealityView's default image-based light plus one dim directional key light
+  (intensity 400). Brighter lights washed the colours out against the default white background.
+- **Camera:** a fixed `PerspectiveCamera` framed on the layout's bounding sphere. It fits the width on
+  iPhone (50° horizontal field of view) and the height on the Mac (40° vertical).
+- **Mac window** opens at 1200 × 860; macOS restores the last size after that.
+- Checked by eye on the Mac and on the iPhone 17 simulator (iOS 26.5). Not yet checked: dark mode (Milestone 8),
+  a real iPhone.
