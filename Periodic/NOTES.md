@@ -94,3 +94,23 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
 - **Mac window** opens at 1200 × 860; macOS restores the last size after that.
 - Checked by eye on the Mac and on the iPhone 17 simulator (iOS 26.5). Not yet checked: dark mode (Milestone 8),
   a real iPhone.
+
+## Milestone 4: transitions
+
+- **Morphs are driven frame by frame, not with `Entity.move(to:…)` (allowed "equivalent").** `Morph`
+  (pure, in `Layout/`) interpolates each tile from its current pose with cubic ease-in-out over 0.8 s,
+  3 ms later per atomic number; `TableScene.update(deltaTime:)` applies it on every `SceneEvents.Update`.
+  This gives the stagger without 118 timers, restarts cleanly from the in-between poses if you pick
+  another layout mid-morph, and keeps the maths testable (`MorphTests`). The camera morphs alongside
+  over 0.9 s. Rotations take the shorter arc. A morph ends exactly on the layout's poses.
+- **Picker:** a segmented control in the window toolbar on the Mac, a menu at the top on iPhone. A
+  **Layout** menu gives ⌘1–⌘5 (Quantum numbers, Orbital rings, Helix, 32-column, 18-column); the spec's
+  ⌘6 waits for the Janet layout (stretch milestone).
+- **Camera framing** now accounts for the window's shape: flat tables are fitted by width and height,
+  3D layouts by their bounding sphere and the narrower field of view. Resizing the window re-frames.
+  (Milestone 5's orbit camera will need to stop resizes from undoing the user's view.)
+- **On the Mac the 3D view stays below the toolbar**; on iPhone it runs edge to edge under the menu.
+- On a narrow Mac window the segmented picker moves into the toolbar's overflow menu; the Layout
+  menu and ⌘1–⌘5 still work.
+- Checked on the Mac (Quantum → Helix → Orbital rings → 18-column) and on the iPhone 17 simulator
+  (Quantum → 32-column).

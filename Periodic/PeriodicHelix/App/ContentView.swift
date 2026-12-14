@@ -2,47 +2,56 @@ import RealityKit
 import SwiftUI
 
 struct ContentView: View {
-    let store: ElementStore?
-    let loadError: String?
-
-    init() {
-        do {
-            store = try ElementStore.bundled()
-            loadError = nil
-        } catch {
-            store = nil
-            loadError = String(describing: error)
-        }
-    }
+    let model: TableModel
 
     var body: some View {
-        if let store {
-            TableView(store: store)
-                .ignoresSafeArea()
+        if let scene = model.scene {
+            ZStack {
+                TableView(model: model, scene: scene)
+                    #if os(iOS)
+                    .ignoresSafeArea()
+                    #endif
+                ControlsView(model: model)
+            }
+            #if os(macOS)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    LayoutPicker(model: model)
+                }
+            }
+            #endif
         } else {
             VStack(spacing: 8) {
                 Text("Periodic Helix").font(.largeTitle.bold())
-                Text(loadError ?? "Element data failed to load").foregroundStyle(.secondary)
+                Text(model.loadError ?? "Element data failed to load").foregroundStyle(.secondary)
             }
             .padding()
         }
     }
 }
 
-/// The RealityView showing the table (Milestone 3: the quantum-number model, static).
+/// The RealityView showing the table.
 struct TableView: View {
-    let store: ElementStore
+    let model: TableModel
+    let scene: TableScene
 
     var body: some View {
         RealityView { content in
-            let scene = TableScene(store: store)
             content.camera = .virtual
             content.add(scene.root)
             content.add(scene.camera)
+            model.frameUpdates = content.subscribe(to: SceneEvents.Update.self) { event in
+                scene.update(deltaTime: event.deltaTime)
+            }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            guard size.width > 0, size.height > 0 else { return }
+            scene.viewportAspect = Float(size.width / size.height)
+            scene.frameCamera()
         }
     }
 }
 
 #Preview {
-    ContentView()
+    ContentView(model: TableModel())
 }
