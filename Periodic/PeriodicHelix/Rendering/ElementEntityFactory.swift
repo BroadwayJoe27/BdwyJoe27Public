@@ -13,7 +13,11 @@ final class ElementEntityFactory {
                                                     depth: TileMetrics.depth, cornerRadius: cornerRadius)
     private let collisionShape = ShapeResource.generateBox(width: TileMetrics.width, height: TileMetrics.height,
                                                            depth: TileMetrics.depth)
-    private let textMaterial = UnlitMaterial(color: SimpleMaterial.Color(red: 0.06, green: 0.07, blue: 0.10, alpha: 1))
+    private let darkTextMaterial = UnlitMaterial(color: SimpleMaterial.Color(red: 0.06, green: 0.07, blue: 0.10, alpha: 1))
+    private let lightTextMaterial = UnlitMaterial(color: SimpleMaterial.Color(red: 0.97, green: 0.97, blue: 0.98, alpha: 1))
+    private func textMaterial(on color: RGB) -> UnlitMaterial {
+        color.prefersDarkText ? darkTextMaterial : lightTextMaterial
+    }
     private var tileMaterials: [RGB: SimpleMaterial] = [:]
     /// A slightly larger, glowing slab behind the selected tile, showing as a coloured edge.
     private let highlight: ModelEntity = {
@@ -52,13 +56,15 @@ final class ElementEntityFactory {
 
         let front = TileMetrics.depth / 2 + 0.001
         if let mesh = symbolMeshes[element.symbol] {
-            let symbol = ModelEntity(mesh: mesh, materials: [textMaterial])
+            let symbol = ModelEntity(mesh: mesh, materials: [textMaterial(on: color)])
+            symbol.name = Self.textName
             let b = mesh.bounds
             symbol.position = [-b.center.x, -0.06 - b.center.y, front]
             tile.addChild(symbol)
         }
         if let mesh = numberMeshes[element.number] {
-            let number = ModelEntity(mesh: mesh, materials: [textMaterial])
+            let number = ModelEntity(mesh: mesh, materials: [textMaterial(on: color)])
+            number.name = Self.textName
             let b = mesh.bounds, inset: Float = 0.09
             number.position = [-TileMetrics.width / 2 + inset - b.min.x, TileMetrics.height / 2 - inset - b.max.y, front]
             tile.addChild(number)
@@ -66,9 +72,16 @@ final class ElementEntityFactory {
         return tile
     }
 
+    /// Recolours a tile, switching its labels between dark and light text to stay readable.
     func setColor(_ color: RGB, on tile: ModelEntity) {
         tile.model?.materials = [tileMaterial(for: color)]
+        let text = textMaterial(on: color)
+        for case let label as ModelEntity in tile.children where label.name == Self.textName {
+            label.model?.materials = [text]
+        }
     }
+
+    static let textName = "label"
 
     func addHighlight(to tile: ModelEntity) {
         highlight.position = [0, 0, -TileMetrics.depth * 0.15]

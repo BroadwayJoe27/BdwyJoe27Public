@@ -19,6 +19,9 @@ struct ContentView: View {
                     LayoutPicker(model: model)
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
+                    ColoringPicker(model: model)
+                        .pickerStyle(.menu)
+                        .help("Color tiles by category, block or a property")
                     OverlayToggles(model: model)
                 }
             }

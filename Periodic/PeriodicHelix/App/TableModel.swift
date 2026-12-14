@@ -34,6 +34,23 @@ final class TableModel {
 
     @ObservationIgnored let store: ElementStore?
 
+    /// How tiles are coloured (spec §7): category by default.
+    var coloring: TileColoring = .category {
+        didSet {
+            guard coloring != oldValue else { return }
+            scene?.apply(coloring: coloring)
+        }
+    }
+
+    var showLegend = true
+
+    /// What the legend shows for the current colour mode and layout.
+    var legend: LegendContent? {
+        guard let store, let scene else { return nil }
+        return LegendContent(coloring: coloring, layoutID: layoutKind.makeLayout(convention: convention).id,
+                             convention: convention, elements: store.elements, colorizer: scene.colorizer)
+    }
+
     // MARK: Guides and filling path (spec §6.8–6.9)
 
     var showGuides = true {

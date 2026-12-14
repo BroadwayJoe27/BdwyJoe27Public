@@ -13,6 +13,9 @@ final class TableScene {
     private let guideRenderer = GuideRenderer()
     private let store: ElementStore
     private let factory: ElementEntityFactory
+    let colorizer: TileColorizer
+    /// Per element: whether it has data for the current colour mode (missing data is drawn faded).
+    private var hasData: [Bool]
     /// Index i holds element i + 1.
     private var tiles: [ModelEntity] = []
 
@@ -45,6 +48,8 @@ final class TableScene {
         self.coloring = coloring
         self.convention = convention
         factory = ElementEntityFactory(elements: store.elements)
+        colorizer = TileColorizer(elements: store.elements)
+        hasData = Array(repeating: true, count: store.elements.count)
         fillingPath = FillingPathRenderer(count: store.elements.count)
         root.name = "table"
         tilesRoot.name = "tiles"
@@ -53,7 +58,7 @@ final class TableScene {
         root.addChild(fillingPath.entity)
 
         for element in store.elements {
-            let tile = factory.makeEntity(for: element, color: coloring.color(for: element, convention: convention))
+            let tile = factory.makeEntity(for: element, color: colorizer.color(for: element, coloring: coloring, convention: convention).rgb)
             tiles.append(tile)
             tilesRoot.addChild(tile)
         }
@@ -61,6 +66,7 @@ final class TableScene {
         camera.components.set(PerspectiveCameraComponent(near: 0.1, far: 500, fieldOfViewInDegrees: Self.fieldOfView,
                                                          fieldOfViewOrientation: Self.fieldOfViewOrientation))
         apply(layout: layout)
+        apply(coloring: coloring)
     }
 
     // iPhone is usually portrait, so fit the width there; fit the height on the Mac.
@@ -206,19 +212,24 @@ final class TableScene {
         fillingElement = z
         fillingPath.entity.isEnabled = z != nil
         if previous == nil || z == nil {
-            for (index, tile) in tiles.enumerated() { setDimmed(tile, z.map { index + 1 > $0 } ?? false) }
+            for number in 1...tiles.count { refreshOpacity(of: number) }
         } else if let z, let previous, previous != z {
-            for number in min(previous, z)...max(previous, z) { setDimmed(tiles[number - 1], number > z) }
+            for number in min(previous, z)...max(previous, z) { refreshOpacity(of: number) }
         }
         for number in [previous, z].compactMap({ $0 }) { refreshScale(of: number) }
         if z != nil { updatePathGeometry() }
     }
 
-    private func setDimmed(_ tile: ModelEntity, _ dimmed: Bool) {
-        if dimmed {
-            tile.components.set(OpacityComponent(opacity: Self.dimmedOpacity))
+    /// A tile fades if the filling path hasn't reached it yet, or if it has no data in a property mode.
+    private func refreshOpacity(of number: Int) {
+        let index = number - 1
+        guard tiles.indices.contains(index) else { return }
+        var opacity: Float = hasData[index] ? 1 : TileColoring.noDataOpacity
+        if let z = fillingElement, number > z { opacity *= Self.dimmedOpacity }
+        if opacity < 1 {
+            tiles[index].components.set(OpacityComponent(opacity: opacity))
         } else {
-            tile.components.remove(OpacityComponent.self)
+            tiles[index].components.remove(OpacityComponent.self)
         }
     }
 
@@ -243,10 +254,16 @@ final class TableScene {
 
     // MARK: Colour
 
+    /// Recolours every tile for a mode (spec §7). Elements with no data for a property turn grey and fade.
     func apply(coloring: TileColoring) {
         self.coloring = coloring
-        for (tile, element) in zip(tiles, store.elements) {
-            factory.setColor(coloring.color(for: element, convention: convention), on: tile)
+        for (index, element) in store.elements.enumerated() {
+            let (rgb, known) = colorizer.color(for: element, coloring: coloring, convention: convention)
+            factory.setColor(rgb, on: tiles[index])
+            if hasData[index] != known {
+                hasData[index] = known
+                refreshOpacity(of: index + 1)
+            }
         }
     }
 

@@ -177,3 +177,26 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
 - Not checked: dragging the scrubber on the Mac (background input can't move a SwiftUI slider);
   Step, Play and Pause from the menu were checked there, and the scrubber on iPhone.
 - 64 tests pass.
+
+## Milestone 7: colour modes and legend
+
+- **Six modes:** category (default), block, and four property gradients: electronegativity,
+  atomic radius, melting point and density. Picked from the Mac toolbar or the **Color** menu
+  (⌥⌘1–6), or from the ••• menu on iPhone.
+- **Gradient:** viridis (9 stops, interpolated), chosen because it is perceptually even, readable for
+  most colour-blind viewers and in greyscale. Density uses a **log scale**: values run from hydrogen gas
+  (0.00009) upward, and a linear scale would paint every gas the same.
+- **Missing data:** grey at 40% opacity; the legend counts them ("No data (18)"). This opacity
+  multiplies with the filling path's fade, so both can apply at once.
+- **Readable labels:** each tile's symbol and number switch between dark and light text, picked by
+  WCAG contrast against the tile colour (light on the dark end of viridis).
+- **Legend:** swatches for category and block, a gradient bar with its min and max (unit in the title)
+  for properties, plus the Group 3 convention in use; the quantum model says its group 3 follows filling
+  order. Mac: bottom left, beside the f-block in the flat tables. iPhone: above the bottom edge, two
+  columns, hidden while the filling-path bar is showing. Toggle with ⇧⌘L or the ••• menu.
+- **Data note:** the dataset gives *predicted* densities for Rf–Rg (up to 40.7 g/cm³ for Hs), so the top
+  of the density scale is a prediction, not osmium (22.6). Kept, since the detail view shows the same
+  values; easy to exclude if you'd rather.
+- Colour logic moved to `Model/Coloring.swift` (pure, tested); `Rendering/ColorScheme.swift` only
+  converts to RealityKit colours.
+- 72 tests pass.

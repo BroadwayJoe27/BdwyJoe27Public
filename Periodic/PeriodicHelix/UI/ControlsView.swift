@@ -32,7 +32,10 @@ struct ControlsView: View {
                     .padding(.horizontal, 8)
                     .background(.regularMaterial, in: Capsule())
                 Menu {
+                    ColoringPicker(model: model)
+                        .pickerStyle(.menu)
                     OverlayToggles(model: model)
+                    Toggle(isOn: $model.showLegend) { Label("Legend", systemImage: "list.bullet.rectangle") }
                 } label: {
                     Image(systemName: "ellipsis")
                         .frame(width: 36, height: 36)
@@ -43,6 +46,22 @@ struct ControlsView: View {
             .padding(.top, 8)
             #endif
             Spacer()
+            #if os(macOS)
+            // Bottom left: beside the f-block in the flat tables, where nothing else is drawn.
+            HStack {
+                if model.showLegend, let legend = model.legend {
+                    Legend(content: legend)
+                }
+                Spacer()
+            }
+            .padding(12)
+            #else
+            if model.showLegend, let legend = model.legend, !model.showFillingPath {
+                Legend(content: legend)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 4)
+            }
+            #endif
             if model.showFillingPath {
                 FillingPathBar(model: model)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -71,6 +90,17 @@ struct LayoutCommands: Commands {
             Divider()
             Toggle("Show Guides", isOn: Bindable(model).showGuides)
                 .keyboardShortcut("g", modifiers: [.command, .shift])
+            Toggle("Show Legend", isOn: Bindable(model).showLegend)
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+        }
+        CommandMenu("Color") {
+            Picker("Color By", selection: Bindable(model).coloring) {
+                ForEach(Array(TileColoring.allCases.enumerated()), id: \.element) { index, coloring in
+                    Text(coloring.displayName).tag(coloring)
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.command, .option])
+                }
+            }
+            .pickerStyle(.inline)
         }
         // Space plays and pauses, ← and → step (spec §8).
         CommandMenu("Filling Path") {
