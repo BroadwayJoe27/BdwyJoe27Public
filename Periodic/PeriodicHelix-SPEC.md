@@ -1,6 +1,6 @@
 # Periodic Helix — Implementation Spec
 
-A rotatable 3D periodic table for macOS and iOS. The main layout is a helix where each period makes one full turn and each group forms a vertical line. The app can animate between this helix and familiar flat layouts.
+A rotatable 3D periodic table for macOS and iOS that arranges the elements by their orbitals. **The main view is the quantum-number model (§6.6):** each element is placed by the quantum numbers of the electron it adds compared with the element before it. There is also an **orbital-ring model (§6.7)** in which the d-block and f-block rise out of the main plane as ribbons. The app can animate smoothly between these, a helix, and the familiar flat tables, and can play back the order in which electron subshells fill.
 
 > **For Claude Code:** work through the milestones in order. Stop after each one, build it, run the tests and summarize before going on. Check every RealityKit API named here against the installed SDK before using it. Where an API differs or isn't available, use the nearest supported equivalent and note the change in `NOTES.md`.
 
@@ -13,7 +13,7 @@ A rotatable 3D periodic table for macOS and iOS. The main layout is a helix wher
 - Let the user rotate, zoom and tap elements on both Mac and iPhone.
 - Support several layouts with smooth animated transitions between them.
 - Color elements by category, by block, or by a numeric property.
-- Teach something: periodic trends should be visible in 3D.
+- Teach something: periodic trends should be visible in 3D, and so should *why* the table has its shape (the order in which subshells fill).
 
 **Non-goals (for v1)**
 - Isotope data, electron-orbital visualizations, AR placement
@@ -42,7 +42,9 @@ PeriodicHelix/
   App/            PeriodicHelixApp.swift, ContentView.swift
   Model/          Element.swift, ElementStore.swift, Block.swift, Category.swift
   Layout/         Layout.swift (protocol), HelixLayout.swift, FlatTableLayout.swift,
-                  LongFormLayout.swift, JanetLayout.swift, ColumnMapping.swift
+                  LongFormLayout.swift, JanetLayout.swift, ColumnMapping.swift,
+                  Aufbau.swift, QuantumNumberLayout.swift, OrbitalRingLayout.swift,
+                  ArcSampler.swift
   Rendering/      TableScene.swift, ElementEntityFactory.swift, ColorScheme.swift
   UI/             ElementDetailView.swift, ControlsView.swift, Legend.swift
   Resources/      elements.json, ATTRIBUTION.md
@@ -114,7 +116,72 @@ The same mapping as the helix, unrolled into a flat sheet. **This layout makes t
 ### 6.4 Janet left-step (stretch goal)
 Rows are grouped by n + ℓ, with the blocks ordered f, d, p, s from left to right. He sits above Be. Add an optional cylinder-wrap mode later.
 
-### 6.5 Transitions
+### 6.6 Quantum-number model (default view)
+
+**Step 1: find each element's added electron (`Aufbau.swift`).**
+Fill subshells in the idealized Madelung (n + ℓ, then n) order:
+
+`1s 2s 2p 3s 3p 4s 3d 4p 5s 4d 5p 6s 4f 5d 6p 7s 5f 6d 7p`
+
+A subshell with angular-momentum number ℓ holds `cap = 2(2ℓ+1)` electrons (s 2, p 6, d 10, f 14). Walking Z = 1…118 through this order gives every element:
+- `n`, `ℓ`
+- `k` = how far into the subshell the new electron is, from 0 to cap − 1
+
+Convert `k` to quantum numbers using Hund's rule (each orbital gets one electron before any orbital gets two). Let `half = 2ℓ + 1`:
+- if `k < half`: `m_s = +½`, `m_ℓ = ℓ − k`
+- otherwise: `m_s = −½`, `m_ℓ = ℓ − (k − half)`
+
+Things to document in the UI's "About this model" text:
+- Ordering m_ℓ from +ℓ down to −ℓ is a **convention**, not physics.
+- These are **idealized** configurations. About 20 elements have different real ground-state configurations (e.g. Cr, Cu, Nb, Mo, Ru, Rh, Pd, Ag, Pt, Au, La, Ce, Gd, Ac, Th, Pa, U, Np, Cm). Place elements by the idealized configuration. The detail panel shows both the idealized and the real configuration (the real one comes from the data file), and marks the exceptions.
+- Strict Madelung order puts La–Yb in 4f and Lu in 5d, which **matches the Lu/Lr Group 3 convention**. This model ignores the `Group3Convention` setting. The legend says so.
+- **He ends up with Be/Mg (group 2)** because its added electron is 1s, k = 1. Treat this as a feature: it's the same placement as the Janet table. He keeps its noble-gas color.
+
+**Step 2: geometry.** An element's direction depends only on (ℓ, k), and its distance from the center depends only on n:
+
+```
+position = r(n) · u(ℓ, k)
+r(n)     = n · Δr                      Δr ≈ 1.5 × tile width
+u(ℓ, k)  = (cos φℓ · cos θ, sin φℓ, cos φℓ · sin θ)
+θ        = 2π · (k + 0.5) / cap(ℓ) + offset(ℓ)
+φ        = latitude per ℓ: s +50°, p +15°, d −15°, f −45°
+offset   = per-ℓ constants, tuned so the rings don't stack directly above each other
+```
+
+What this produces:
+- **Each shell n is a sphere.** Each subshell is a ring at its own latitude on that sphere.
+- **On every ring, spin-up and spin-down electrons fill opposite halves.**
+- **Every group is a ray from the center.** Its members share (ℓ, k) and differ only in n. Example: Li, Na, K, Rb, Cs and Fr all lie on one line outward.
+- **3d sits on shell 3,** inside the 4s and 4p elements of the same period. That's exactly why period 4 is "late," and the filling-path animation (§6.8) makes it obvious.
+
+Put all constants (Δr, latitudes, offsets) in one `QuantumNumberLayout.Parameters` struct. Defaults must pass the collision test (§10).
+
+Tile orientation: face outward along `u`.
+
+### 6.7 Orbital-ring model (the source image's design, done correctly)
+
+- **Rings by period.** Period p is a ring of radius `ρ(p) = p · Δρ` (Δρ ≈ 1.6 × tile width) in the y = 0 plane.
+- **Main-group sectors.** s and p elements sit at eight angles. Main-group index j: s columns → 0–1, p columns → 2–7. He is j = 7. Angle `θ = 2π · j / 8`. Groups 1, 2 and 13–18 form rays from the center. Tiles lie flat, facing +y.
+- **d ribbon (periods 4–7).** Arches **upward** in the gap between j = 1 and j = 2. It lies on the cylinder of radius ρ(p) and covers the second half of the gap's angle: `θ` from mid-gap to θ(j = 2), height `y(t) = +H_d · sin(πt)`.
+- **f ribbon (periods 6–7).** Arches **downward** over the first half of the gap: `θ` from θ(j = 1) to mid-gap, `y(t) = −H_f · sin(πt)`.
+- **Going around any period's ring therefore traces the order of the 32-column table:** s → f (dips below the plane) → d (rises above) → p.
+- **Space tiles evenly along the arc's length, not evenly in t.** Equal steps in t crowd tiles together at the top of each arch. `ArcSampler` should measure the curve numerically and place the tiles at equal distances along it.
+- Start with H_d ≈ 6 and H_f ≈ 8 tile widths and adjust until the collision test passes.
+- Ribbon tiles face outward along the radius. This model respects `Group3Convention` because it uses `ColumnMapping`.
+
+### 6.8 Filling-path animation
+- Draw a thin tube through the element positions in order of atomic number, for whichever layout is current. Build it from short cylinder segments, or as one swept mesh if that's practical.
+- **Controls:** play/pause and a scrubber for Z from 1 to 118. The current element is highlighted.
+- **Caption:** the subshell being filled (e.g. "4s → 3d") and the element's idealized electron configuration.
+- **In the quantum-number model, the path visibly drops back toward the center** when 3d starts after 4s, and again for 4f and 5d. That is the main thing this view teaches.
+- Speeds: 0.5×, 1× (about 0.25 s per element), 2×.
+
+### 6.9 Visual guides (toggleable)
+- Translucent spheres for each shell (alpha about 0.06) in the quantum-number model.
+- Faint ring guides for each subshell, labeled "3d", "4f", etc.
+- Faint lines along the group rays (both orbital models), labeled with group numbers.
+
+### 6.10 Transitions
 - When the layout changes, animate each entity's transform over about 0.8 s with ease-in-out, using `Entity.move(to:relativeTo:duration:timingFunction:)` or the equivalent.
 - Optional: add a small stagger by atomic number (about 3 ms per element) for a "wave" effect.
 
@@ -145,7 +212,8 @@ Rows are grouped by n + ℓ, with the blocks ordered f, d, p, s from left to rig
 | Zoom | Pinch or scroll | Pinch |
 | Select | Click a tile | Tap a tile |
 | Reset view | ⌘0 or double-click | Double-tap |
-| Switch layout | ⌘1–⌘4 or toolbar picker | Segmented control |
+| Switch layout | ⌘1–⌘6 or toolbar picker | Menu picker |
+| Filling path | Space to play/pause, ←/→ to step | Play button + scrubber |
 
 - Try `realityViewCameraControls(.orbit)` first. If it isn't good enough, write a custom orbit camera: drag changes yaw and pitch, pitch is clamped, and zoom changes distance within set limits.
 - Selecting an element highlights it (scale 1.15 plus an emissive edge) and opens the details:
@@ -168,24 +236,31 @@ Rows are grouped by n + ℓ, with the blocks ordered f, d, p, s from left to rig
 3. In the helix layout, all group-1 elements share the same angle (within 1e-4 rad), and the same holds for groups 2, 13–18 and the d-block columns.
 4. No two elements are within 0.9 × tile width of each other in any layout.
 5. The helix's height increases with atomic number throughout.
+6. **Aufbau:** the subshell element counts add up to 118. Spot checks: H = (1, 0, k 0); Fe = (3, 2, k 5, m_ℓ +2, m_s −½); La = (4, 3, k 0); Lu = (5, 2, k 0); Og = (7, 1, k 5).
+7. **Quantum-number model, groups:** in each of groups 1, 2 and 3–18, all members have the same direction `u` (within 1e-5) and their `r` increases with n. He has the same direction as group 2.
+8. **Quantum-number model, uniqueness:** no two elements share the same (n, ℓ, k).
+9. **Orbital-ring model:** tiles along each arc are evenly spaced by arc length (within 5%). Run test 4 (no collisions) on both orbital models with their default parameters.
 
 ---
 
 ## 11. Milestones
 
 1. **Data and mapping:** model, JSON, validation, `ColumnMapping`, and tests 1–2. No UI yet.
-2. **Layouts:** all four `TableLayout` types and tests 3–5.
-3. **Static scene:** a `RealityView` showing the flat 18-column table, running on Mac and the iPhone simulator.
-4. **Helix and transitions:** the layout picker and animated morphs.
-5. **Interaction:** orbit, zoom, select, the detail views, and reset.
-6. **Color modes and legend**
-7. **Polish:** dark mode, keyboard shortcuts, app icon placeholder, accessibility (VoiceOver label per element, Dynamic Type in the detail views), performance check.
-8. **Stretch:** the Janet layout and a Benfey spiral.
+2. **Aufbau and layouts:** `Aufbau`, the quantum-number model, the orbital-ring model (with `ArcSampler`), the flat tables and the helix, plus tests 3–9. No UI yet. **Stop here and report the default geometry parameters and the closest distance between any two tiles in each layout.**
+3. **Static scene:** a `RealityView` showing the quantum-number model, running on Mac and the iPhone simulator.
+4. **Transitions:** the layout picker and animated morphs between all layouts.
+5. **Interaction:** orbit, zoom, select, the detail views (with idealized vs. real configuration), and reset.
+6. **Filling-path animation and visual guides** (§6.8–6.9)
+7. **Color modes and legend**
+8. **Polish:** dark mode, keyboard shortcuts, app icon placeholder, accessibility (VoiceOver label per element, Dynamic Type in the detail views), performance check.
+9. **Stretch:** the Janet layout and a Benfey spiral.
 
 ---
 
 ## 12. Open decisions (defaults chosen; easy to change)
-- App name: "Periodic Helix"
-- Default Group 3 convention: Lu/Lr
+- App name: "Periodic Helix" (could become "Orbital Table" now that the orbital models are the main view)
+- Default layout: quantum-number model
+- m_ℓ filling order: +ℓ → −ℓ (spin-up electrons first)
+- Default Group 3 convention: Lu/Lr (affects the flat tables, the helix and the orbital-ring model)
 - He placement in the helix: over the noble gases (Janet-style "He over Be" only in the Janet layout)
 - Distribution: personal use via Xcode for now; no App Store work in v1
