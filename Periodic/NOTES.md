@@ -239,11 +239,13 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   - Mac: 150–163 fps in every layout, morph and colour mode (target 60). 99th-percentile frame 20 ms or less.
     The longest single frame was 62 ms, around the first morph into the quantum-number model.
   - Mac launch to first frame: 1.70 s on the very first run of a new build, 0.59 s after that (target 1.5 s).
-  - iPhone 17, three runs: 60 fps at rest in the 18-column and quantum-number views, 59–60 fps with the filling path
-    playing at 2×, 57 fps averaged over the first morph to the quantum-number model. Launch to first frame
-    0.44–0.65 s.
-  - That first morph has one 81 ms frame in every run, most likely from building the guides when the tiles land
-    (not profiled). They are cached afterwards. Building them ahead of time should remove it.
+  - iPhone 17, three runs: 60 fps at rest in the 18-column and quantum-number views, 59–60 fps through
+    morphs, 58–60 fps with the filling path playing at 2×. Launch to first frame 0.43–0.46 s (0.65 s on the
+    first run of a new build).
+  - The first morph to the quantum-number model used to have an 81 ms frame, from building the guides as the
+    tiles landed. `TableScene.prepareGuidesWhenStill` now builds them one layout at a time just after launch (and
+    after a light/dark switch), while nothing is moving; that morph's worst frame is now 25–33 ms. The cost
+    moved to one frame of 50–66 ms in the first two seconds, when the picture is normally still.
   - The spec's floor is an iPhone 13, which hasn't been tested.
 - Not checked: a listen-through with VoiceOver itself, only the accessibility tree and its actions on the Mac.
 - 76 tests pass.

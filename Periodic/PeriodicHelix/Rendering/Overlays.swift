@@ -96,6 +96,11 @@ final class GuideRenderer {
         guides.isEnabled = true
     }
 
+    /// Builds a layout's guides ahead of time, hidden, so the first switch to it doesn't stutter.
+    func prepare(for layout: any TableLayout) {
+        _ = guides(for: layout)
+    }
+
     private func guides(for layout: any TableLayout) -> Entity? {
         if let cached = built[layout.id] { return cached }
         guard let set = GuideGeometry.guides(for: layout) else { return nil }

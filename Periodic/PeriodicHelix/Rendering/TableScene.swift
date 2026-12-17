@@ -148,8 +148,23 @@ final class TableScene {
         simd_distance(a.position, b.position) < 1e-3 && abs(abs(simd_dot(a.orientation.vector, b.orientation.vector)) - 1) < 1e-5
     }
 
+    /// Layouts whose guides are still to be built ahead of time, and how long the scene has been still.
+    private var guidesToPrepare = LayoutKind.allCases
+    private var stillTime = 0.0
+
+    /// Builds one layout's guides at a time while nothing is moving, starting just after launch.
+    /// Left until needed, they cost an 80 ms frame on iPhone as the tiles landed.
+    private func prepareGuidesWhenStill(deltaTime: Double) {
+        guard !guidesToPrepare.isEmpty else { return }
+        stillTime = isMorphing ? 0 : stillTime + deltaTime
+        guard stillTime > 0.2 else { return }
+        stillTime = 0
+        guideRenderer.prepare(for: guidesToPrepare.removeFirst().makeLayout(convention: convention))
+    }
+
     /// Advances any running morph. Call once per frame.
     func update(deltaTime: Double) {
+        prepareGuidesWhenStill(deltaTime: deltaTime)
         if let morph = tileMorph {
             tileMorphTime += deltaTime
             for index in tiles.indices {
@@ -283,6 +298,7 @@ final class TableScene {
         guard dark != isDark else { return }
         isDark = dark
         guideRenderer.setDark(dark)
+        guidesToPrepare = LayoutKind.allCases   // the old ones were dropped with their colours
         refreshGuides()
         apply(coloring: coloring)
     }
