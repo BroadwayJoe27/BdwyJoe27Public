@@ -67,6 +67,8 @@ import Testing
     @Test func labelsStayReadable() {
         #expect(Viridis.color(at: 0).prefersDarkText == false)   // dark purple: light text
         #expect(Viridis.color(at: 1).prefersDarkText)            // yellow: dark text
+        #expect(TileColoring.noDataColor(dark: false).prefersDarkText)
+        #expect(!TileColoring.noDataColor(dark: true).prefersDarkText)
         for colour in TileColoring.categoryColors.values { #expect(colour.prefersDarkText) }
     }
 

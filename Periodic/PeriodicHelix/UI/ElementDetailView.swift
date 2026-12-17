@@ -4,17 +4,24 @@ import SwiftUI
 struct ElementDetailView: View {
     let element: Element
     let convention: Group3Convention
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var details: ElementDetails { ElementDetails(element: element, convention: convention) }
 
     var body: some View {
         Form {
             Section {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                // At the accessibility sizes the name needs the full width, so it goes under the symbol.
+                let header = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                header {
                     Text(element.symbol)
                         .font(.system(.largeTitle, design: .rounded).bold())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(details.title).font(.title2.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         Text("Element \(element.number)").foregroundStyle(.secondary)
                     }
                 }

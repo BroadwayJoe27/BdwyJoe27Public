@@ -47,23 +47,43 @@ final class GuideRenderer {
     private var labelMeshes: [String: (mesh: MeshResource, center: SIMD3<Float>)] = [:]
 
     static let lineRadius: Float = 0.018
-    static let lineColor = SimpleMaterial.Color(red: 0.53, green: 0.56, blue: 0.63, alpha: 1)
-    static let sphereColor = SimpleMaterial.Color(red: 0.54, green: 0.63, blue: 0.82, alpha: 1)
     static let labelFontSize: CGFloat = 0.34
 
-    private lazy var lineMaterial: UnlitMaterial = {
-        var material = UnlitMaterial(color: Self.lineColor)
-        material.blending = .transparent(opacity: .init(floatLiteral: 0.45))
+    /// Guide colours for light and dark backgrounds. On black the same shells add up to a solid glow, so
+    /// they are fainter there, and the lines and labels lighter.
+    private struct Palette {
+        let line, label, shell: SimpleMaterial.Color
+        let lineOpacity, shellOpacity: Float
+
+        static let light = Palette(line: .init(red: 0.53, green: 0.56, blue: 0.63, alpha: 1),
+                                   label: .init(red: 0.40, green: 0.43, blue: 0.50, alpha: 1),
+                                   shell: .init(red: 0.54, green: 0.63, blue: 0.82, alpha: 1),
+                                   lineOpacity: 0.45, shellOpacity: 0.06)
+        static let dark = Palette(line: .init(red: 0.62, green: 0.67, blue: 0.78, alpha: 1),
+                                  label: .init(red: 0.80, green: 0.84, blue: 0.92, alpha: 1),
+                                  shell: .init(red: 0.54, green: 0.63, blue: 0.82, alpha: 1),
+                                  lineOpacity: 0.45, shellOpacity: 0.012)
+    }
+
+    private var palette = Palette.light
+
+    /// Translucent and not written to the depth buffer, so shells don't hide the lines and tiles inside them.
+    private static func translucent(_ color: SimpleMaterial.Color, opacity: Float) -> UnlitMaterial {
+        var material = UnlitMaterial(color: color)
+        material.blending = .transparent(opacity: .init(floatLiteral: opacity))
         material.writesDepth = false
         return material
-    }()
-    private lazy var sphereMaterial: UnlitMaterial = {
-        var material = UnlitMaterial(color: Self.sphereColor)
-        material.blending = .transparent(opacity: .init(floatLiteral: 0.06))
-        material.writesDepth = false   // translucent shells must not hide the lines and tiles inside them
-        return material
-    }()
-    private lazy var labelMaterial = UnlitMaterial(color: Self.lineColor)
+    }
+    private var lineMaterial: UnlitMaterial { Self.translucent(palette.line, opacity: palette.lineOpacity) }
+    private var shellMaterial: UnlitMaterial { Self.translucent(palette.shell, opacity: palette.shellOpacity) }
+    private var labelMaterial: UnlitMaterial { UnlitMaterial(color: palette.label) }
+
+    /// Switches palette. Built guides are dropped and made again when next shown; call `show(for:)` after.
+    func setDark(_ dark: Bool) {
+        palette = dark ? .dark : .light
+        for group in built.values { group.removeFromParent() }
+        built = [:]
+    }
 
     init() {
         entity.name = "guides"
@@ -81,15 +101,17 @@ final class GuideRenderer {
         guard let set = GuideGeometry.guides(for: layout) else { return nil }
         let group = Entity()
         group.name = "guides-\(layout.id)"
+        let shellMaterial = shellMaterial
         for radius in set.sphereRadii {
-            group.addChild(ModelEntity(mesh: .generateSphere(radius: radius), materials: [sphereMaterial]))
+            group.addChild(ModelEntity(mesh: .generateSphere(radius: radius), materials: [shellMaterial]))
         }
         let tube = TubeMesh(polylines: set.lines, radius: Self.lineRadius)
         if !tube.isEmpty, let mesh = Self.mesh(from: tube) {
             group.addChild(ModelEntity(mesh: mesh, materials: [lineMaterial]))
         }
+        let labelMaterial = labelMaterial
         for label in set.labels {
-            group.addChild(makeLabel(label))
+            group.addChild(makeLabel(label, material: labelMaterial))
         }
         group.isEnabled = false
         entity.addChild(group)
@@ -106,12 +128,12 @@ final class GuideRenderer {
     }
 
     /// A text label centred on its point, always turned toward the camera.
-    private func makeLabel(_ label: GuideSet.Label) -> Entity {
+    private func makeLabel(_ label: GuideSet.Label, material: UnlitMaterial) -> Entity {
         let anchor = Entity()
         anchor.position = label.position
         anchor.components.set(BillboardComponent())
         let (mesh, center) = labelMesh(label.text)
-        let text = ModelEntity(mesh: mesh, materials: [labelMaterial])
+        let text = ModelEntity(mesh: mesh, materials: [material])
         text.position = -center
         anchor.addChild(text)
         return anchor

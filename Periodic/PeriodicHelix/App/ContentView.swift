@@ -66,6 +66,7 @@ struct ContentView: View {
 struct TableView: View {
     let model: TableModel
     let scene: TableScene
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         RealityView { content in
@@ -76,6 +77,7 @@ struct TableView: View {
             model.frameUpdates = content.subscribe(to: SceneEvents.Update.self) { event in
                 scene.update(deltaTime: event.deltaTime)
                 model.tick(deltaTime: event.deltaTime)
+                PerformanceProbe.shared?.frame(deltaTime: event.deltaTime, model: model)
             }
         }
         .realityViewCameraControls(.orbit)
@@ -83,6 +85,9 @@ struct TableView: View {
         #if os(macOS)
         .modifier(ScrollWheelZoom(scene: scene))
         #endif
+        .onChange(of: colorScheme, initial: true) { scene.setDark(colorScheme == .dark) }
+        .accessibilityHidden(true)
+        .overlay { TileAccessibilityLayer(model: model) }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
             guard size.width > 0, size.height > 0 else { return }
             scene.viewportDidChange(size: SIMD2(Float(size.width), Float(size.height)))

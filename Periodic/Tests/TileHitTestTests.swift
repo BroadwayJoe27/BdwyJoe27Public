@@ -51,4 +51,17 @@ import Testing
             #expect(hit == i)
         }
     }
+
+    @Test func projectionUndoesTheRay() {
+        let turned = Pose(position: [3, 4, 12], orientation: simd_quatf(angle: 0.3, axis: simd_normalize([1, 2, 0])))
+        for tap in [SIMD2<Float>(200, 100), [37, 161], [390, 5]] {
+            let ray = TileHitTest.ray(through: tap, viewSize: [400, 200], camera: turned,
+                                      tanHalfVertical: 0.5, tanHalfHorizontal: 1)
+            let back = TileHitTest.project(ray.origin + ray.direction * 7, viewSize: [400, 200], camera: turned,
+                                           tanHalfVertical: 0.5, tanHalfHorizontal: 1)
+            #expect(back != nil && simd_distance(back!.position, tap) < 0.01)
+            #expect(TileHitTest.project(ray.origin - ray.direction * 7, viewSize: [400, 200], camera: turned,
+                                        tanHalfVertical: 0.5, tanHalfHorizontal: 1) == nil)   // behind the camera
+        }
+    }
 }

@@ -57,4 +57,15 @@ enum TileHitTest {
         guard tNear <= tFar, tFar >= 0 else { return nil }
         return max(tNear, 0)
     }
+
+    /// The reverse of `ray`: where a point in the scene is drawn, and how many view points one scene unit
+    /// covers at that depth. Nil for anything behind the camera.
+    static func project(_ point: SIMD3<Float>, viewSize: SIMD2<Float>, camera: Pose,
+                        tanHalfVertical: Float, tanHalfHorizontal: Float) -> (position: SIMD2<Float>, pointsPerUnit: Float)? {
+        let local = camera.orientation.inverse.act(point - camera.position)
+        let depth = -local.z
+        guard depth > 1e-3 else { return nil }
+        let x = local.x / (depth * tanHalfHorizontal), y = local.y / (depth * tanHalfVertical)
+        return ([(x + 1) / 2 * viewSize.x, (1 - y) / 2 * viewSize.y], viewSize.y / (2 * depth * tanHalfVertical))
+    }
 }

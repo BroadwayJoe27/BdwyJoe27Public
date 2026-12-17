@@ -1,3 +1,4 @@
+import CoreGraphics
 import Observation
 import RealityKit
 
@@ -13,7 +14,10 @@ final class TableModel {
 
     var convention: Group3Convention = .luLr
 
-    var layoutKind: LayoutKind = .quantum {
+    /// The layout the app opens in.
+    static let initialLayout = LayoutKind.flat
+
+    var layoutKind: LayoutKind = TableModel.initialLayout {
         didSet {
             guard layoutKind != oldValue else { return }
             scene?.morph(to: layoutKind.makeLayout(convention: convention))
@@ -94,8 +98,12 @@ final class TableModel {
         syncPlayback()
     }
 
+    /// Where each tile is on screen while the view is still, for `TileAccessibilityLayer`.
+    private(set) var tileFrames: [CGRect] = []
+
     /// Called every frame: moves playback on.
     func tick(deltaTime: Double) {
+        if let frames = scene?.settledTileFrames() { tileFrames = frames }
         guard isPlaying else { return }
         playback.advance(by: deltaTime)
         syncPlayback()
@@ -116,7 +124,7 @@ final class TableModel {
         do {
             let store = try ElementStore.bundled()
             self.store = store
-            scene = TableScene(store: store, layout: LayoutKind.quantum.makeLayout(convention: .luLr))
+            scene = TableScene(store: store, layout: Self.initialLayout.makeLayout(convention: .luLr))
             loadError = nil
             scene?.setGuides(visible: showGuides)
         } catch {
