@@ -1,12 +1,14 @@
 // Pure layout logic: no SwiftUI or RealityKit imports (spec §3).
 
-/// The layouts the picker offers, in menu and shortcut order (⌘1–⌘5).
+/// The layouts the picker offers, in menu and shortcut order (⌘1–⌘7).
 enum LayoutKind: String, CaseIterable, Identifiable, Sendable {
     case quantum
     case rings
     case helix
     case longForm
     case flat
+    case janet
+    case benfey
 
     var id: String { rawValue }
 
@@ -17,6 +19,8 @@ enum LayoutKind: String, CaseIterable, Identifiable, Sendable {
         case .helix: "Helix"
         case .longForm: "32-column"
         case .flat: "18-column"
+        case .janet: "Left-step"
+        case .benfey: "Spiral"
         }
     }
 
@@ -32,6 +36,8 @@ enum LayoutKind: String, CaseIterable, Identifiable, Sendable {
         case .helix: HelixLayout(convention: convention)
         case .longForm: LongFormLayout(convention: convention)
         case .flat: FlatTableLayout(convention: convention)
+        case .janet: JanetLayout()
+        case .benfey: BenfeyLayout(convention: convention)
         }
     }
 }

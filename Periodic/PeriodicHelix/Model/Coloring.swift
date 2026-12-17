@@ -240,7 +240,7 @@ struct LegendContent: Sendable, Equatable {
             noDataCount = elements.filter { !colorizer.color(for: $0, coloring: coloring, convention: convention).hasData }.count
             scaleNote = property.usesLogScale ? "log scale" : nil
         }
-        group3Note = layoutID == "quantum"
+        group3Note = layoutID == "quantum" || layoutID == "janet"
             ? "Group 3 here follows filling order (Sc, Y, Lu, Lr)"
             : convention.displayName
     }

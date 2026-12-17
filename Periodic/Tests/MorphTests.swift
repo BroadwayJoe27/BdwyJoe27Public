@@ -51,7 +51,7 @@ import Testing
     }
 
     @Test func everyLayoutKindBuildsAndHasAShortcut() {
-        #expect(LayoutKind.allCases.map(\.shortcutDigit) == ["1", "2", "3", "4", "5"])
+        #expect(LayoutKind.allCases.map(\.shortcutDigit) == ["1", "2", "3", "4", "5", "6", "7"])
         #expect(Set(LayoutKind.allCases.map { $0.makeLayout(convention: .luLr).id }).count == LayoutKind.allCases.count)
         #expect(LayoutKind.quantum.makeLayout(convention: .laAc).id == "quantum")
     }
