@@ -27,8 +27,7 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
 - **`atomicRadiusPm`** is the dataset's *calculated* atomic radius. The dataset also has empirical,
   van der Waals, covalent and metallic radii; the calculated set is the most consistent for showing trends.
   32 elements have none (mostly the superheavies).
-- **`discoveryYear`** is nil for every element: the dataset only names discoverers. Fill it from a
-  sourced list before Milestone 5 shows it in the detail view.
+- **`discoveryYear`** was nil for every element until Milestone 8, which added it (see there).
 - **Predicted values:** for some superheavy elements the dataset gives predicted melting points and
   densities (e.g. Nh, Rf). They are kept; consider marking or dropping them before the property
   colour modes (Milestone 7).
@@ -201,10 +200,8 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   converts to RealityKit colours.
 - 72 tests pass.
 
-## Milestone 8 (partial): app icon, first install on a device
+## Milestone 8, part 1: app icon, first install on a device
 
-- **Done:** the app icon only. Dark mode, accessibility (VoiceOver labels, Dynamic Type) and the
-  performance check from §11 M8 are still to do. Most keyboard shortcuts already came with M5–M7.
 - **Icon:** a three-turn helix of rounded tiles for H–Ge, in their category colours, with the pink
   filling path through them, on a dark navy gradient. Drawn by `Tools/render_app_icon.py` (Pillow) from
   `elements.json`; rerun it to change the design. iOS gets one full-bleed 1024 image (the system rounds
@@ -216,3 +213,39 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   `xcodebuild build … -configuration Release -destination 'id=00008150-001D24142693401C' -allowProvisioningUpdates`,
   then `xcrun devicectl device install app --device <id> PeriodicHelix.app`. With a free development
   team the profile expires after 7 days; with a paid account it lasts a year.
+
+## Milestone 8, part 2: opening view, discovery dates, dark mode, accessibility, performance
+
+- **Opens in the 18-column table** (`TableModel.initialLayout`), at Joe's request; §12 had the
+  quantum-number model. The picker order and ⌘1–⌘5 are unchanged.
+- **Discovery dates** come from Wikipedia's timeline (pinned revision, see ATTRIBUTION.md). Wikidata was
+  tried first but has gaps (Zn, Sn, Sb, Hg, Pb, Bi) and errors (B 1892, Pr 1841). The timeline's rule is
+  *first observed*, earlier than many textbooks give (K 1702, Al 1746), so a second field, `isolationYear`,
+  is shown when it differs: "Discovered 1702 / Isolated 1807". Elements known by 1500 show "Known since:
+  About 5000 BC". "Before 5000 BC" in the source also becomes "About 5000 BC"; Nh's 2003–2004 becomes 2003.
+- **Dark mode:** guides have a light and a dark palette (`GuideRenderer.Palette`). At the light-mode opacity the
+  seven shells add up to a solid disc on black, so dark uses 1.2% instead of 6%. No-data tiles use a darker
+  grey with light text in dark mode.
+- **VoiceOver:** RealityKit's `AccessibilityComponent` is ignored in a `RealityView` with a virtual camera
+  (checked in the Mac's accessibility tree), so `TileAccessibilityLayer` puts an invisible SwiftUI element
+  over each tile: "Iron, F e, element 26", "Transition metal, period 4, group 8", with an action that opens
+  the details. Tiles are projected to the screen once each time the view comes to rest, not every frame.
+  They read in order of atomic number. The legend now reads its contents, not just its title.
+- **Dynamic Type:** the details scale to the largest accessibility size. The controls floating over the table
+  stop at xxLarge: beyond that they ran off the screen and hid the ••• menu.
+- **Framing:** the orbital models leave room for the group numbers outside the last shell.
+- **Shortcuts:** all of §8 is covered except ⌘6, which waits for the Janet layout (M9).
+- **Performance** (`PerformanceProbe`, run with the `-perf` launch argument; Release builds):
+  - Mac: 150–163 fps in every layout, morph and colour mode (target 60). 99th-percentile frame 20 ms or less.
+    The longest single frame was 62 ms, around the first morph into the quantum-number model.
+  - Mac launch to first frame: 1.70 s on the very first run of a new build, 0.59 s after that (target 1.5 s).
+  - iPhone 17, three runs: 60 fps at rest in the 18-column and quantum-number views, 59–60 fps through
+    morphs, 58–60 fps with the filling path playing at 2×. Launch to first frame 0.43–0.46 s (0.65 s on the
+    first run of a new build).
+  - The first morph to the quantum-number model used to have an 81 ms frame, from building the guides as the
+    tiles landed. `TableScene.prepareGuidesWhenStill` now builds them one layout at a time just after launch (and
+    after a light/dark switch), while nothing is moving; that morph's worst frame is now 25–33 ms. The cost
+    moved to one frame of 50–66 ms in the first two seconds, when the picture is normally still.
+  - The spec's floor is an iPhone 13, which hasn't been tested.
+- Not checked: a listen-through with VoiceOver itself, only the accessibility tree and its actions on the Mac.
+- 76 tests pass.

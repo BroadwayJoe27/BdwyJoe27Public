@@ -48,8 +48,30 @@ struct ElementDetails: Sendable {
             Row(label: "Block", value: ColumnMapping.block(forColumn: cell.column).rawValue),
             Row(label: "Period", value: "\(cell.period)"),
             Row(label: "Group", value: ColumnMapping.group(forColumn: cell.column).map(String.init) ?? "None (f-block)"),
-            Row(label: "Discovered", value: element.discoveryYear.map(String.init) ?? "Not recorded"),
-        ]
+        ] + history
+    }
+
+    /// When it was discovered, and isolated if that was a different year: "Discovered 1702, Isolated 1807".
+    /// Elements in use before modern chemistry (up to bismuth, about 1500) say "Known since" instead.
+    var history: [Row] {
+        guard let year = element.discoveryYear else { return [Row(label: "Discovered", value: "Not recorded")] }
+        if year <= 1500 {
+            let text = year < 0 ? "\(Self.grouped(-year)) BC" : year < 1000 ? "AD \(year)" : "\(year)"
+            return [Row(label: "Known since", value: "About \(text)")]
+        }
+        var rows = [Row(label: "Discovered", value: String(year))]
+        if let isolated = element.isolationYear, isolated != year {
+            rows.append(Row(label: "Isolated", value: String(isolated)))
+        }
+        return rows
+    }
+
+    /// What VoiceOver says for the element's tile: "Iron, Fe, element 26", then "Transition metal, …".
+    var spokenLabel: String { "\(element.name), \(element.symbol.map(String.init).joined(separator: " ")), element \(element.number)" }
+    var spokenValue: String {
+        let cell = ColumnMapping.cell(for: element, convention: convention)
+        let group = ColumnMapping.group(forColumn: cell.column).map { "group \($0)" } ?? "f-block"
+        return "\(element.category.displayName), period \(cell.period), \(group)"
     }
 
     var properties: [Row] {
@@ -91,6 +113,11 @@ struct ElementDetails: Sendable {
             if text.hasSuffix(".") { text.removeLast() }
         }
         return text == "-0" ? "0" : text.replacingOccurrences(of: "-", with: "−")
+    }
+
+    /// 40000 → "40,000"; four-digit years stay plain: 5000.
+    static func grouped(_ value: Int) -> String {
+        value < 10_000 ? "\(value)" : "\(value / 1000)," + String(format: "%03d", value % 1000)
     }
 
     static func signed(_ value: Int) -> String {

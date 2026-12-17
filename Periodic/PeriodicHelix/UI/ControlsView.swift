@@ -68,6 +68,9 @@ struct ControlsView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: model.showFillingPath)
+        // These float over the table in a fixed space: past this size they would cover it and run off
+        // the screen. The detail view, where the reading happens, grows all the way.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 

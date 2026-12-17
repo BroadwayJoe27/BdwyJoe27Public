@@ -161,6 +161,9 @@ enum TileColoring: Hashable, Sendable, CaseIterable, Identifiable {
 
     /// Neutral grey for elements with no data in a property mode (they are also drawn faded).
     static let noDataColor = RGB(hex: 0xB9BDC4)
+    /// Faded on black, a light tile with dark text would be unreadable, so dark mode uses a darker grey,
+    /// which gets light text.
+    static func noDataColor(dark: Bool) -> RGB { dark ? RGB(hex: 0x6B7078) : noDataColor }
     static let noDataOpacity: Float = 0.4
 }
 

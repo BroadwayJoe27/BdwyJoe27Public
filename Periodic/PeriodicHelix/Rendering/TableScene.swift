@@ -148,8 +148,23 @@ final class TableScene {
         simd_distance(a.position, b.position) < 1e-3 && abs(abs(simd_dot(a.orientation.vector, b.orientation.vector)) - 1) < 1e-5
     }
 
+    /// Layouts whose guides are still to be built ahead of time, and how long the scene has been still.
+    private var guidesToPrepare = LayoutKind.allCases
+    private var stillTime = 0.0
+
+    /// Builds one layout's guides at a time while nothing is moving, starting just after launch.
+    /// Left until needed, they cost an 80 ms frame on iPhone as the tiles landed.
+    private func prepareGuidesWhenStill(deltaTime: Double) {
+        guard !guidesToPrepare.isEmpty else { return }
+        stillTime = isMorphing ? 0 : stillTime + deltaTime
+        guard stillTime > 0.2 else { return }
+        stillTime = 0
+        guideRenderer.prepare(for: guidesToPrepare.removeFirst().makeLayout(convention: convention))
+    }
+
     /// Advances any running morph. Call once per frame.
     func update(deltaTime: Double) {
+        prepareGuidesWhenStill(deltaTime: deltaTime)
         if let morph = tileMorph {
             tileMorphTime += deltaTime
             for index in tiles.indices {
@@ -183,6 +198,28 @@ final class TableScene {
                                        poses: tiles.map(Self.pose(of:)), halfExtents: half,
                                        scales: tiles.map(\.scale.x)).map { $0 + 1 }
     }
+
+    /// Where each tile is drawn in the view (points from its top-left), for the accessibility elements.
+    /// Returns nil unless the picture has come to rest somewhere new since the last call that returned one,
+    /// so it costs next to nothing to call every frame.
+    func settledTileFrames() -> [CGRect]? {
+        let pose = Self.pose(of: camera)
+        let view = (pose: pose, size: viewportSize, layoutID: layout.id)
+        defer { lastView = view }
+        guard !isMorphing, let last = lastView, last == view else { return nil }
+        if let reported = reportedView, reported == view { return nil }
+        reportedView = view
+        let (tanV, tanH) = halfFieldTangents
+        return tiles.map { tile in
+            guard let point = TileHitTest.project(tile.position, viewSize: viewportSize, camera: pose,
+                                                  tanHalfVertical: tanV, tanHalfHorizontal: tanH) else { return .zero }
+            let side = CGFloat(TileMetrics.width * point.pointsPerUnit)
+            return CGRect(x: CGFloat(point.position.x) - side / 2, y: CGFloat(point.position.y) - side / 2,
+                          width: side, height: side)
+        }
+    }
+    private var lastView: (pose: Pose, size: SIMD2<Float>, layoutID: String)?
+    private var reportedView: (pose: Pose, size: SIMD2<Float>, layoutID: String)?
 
     /// Highlights one tile (scale 1.15 and an accent edge), or none.
     func select(_ number: Int?) {
@@ -254,12 +291,24 @@ final class TableScene {
 
     // MARK: Colour
 
+    /// Whether the scene is drawn for a dark background.
+    private(set) var isDark = false
+
+    func setDark(_ dark: Bool) {
+        guard dark != isDark else { return }
+        isDark = dark
+        guideRenderer.setDark(dark)
+        guidesToPrepare = LayoutKind.allCases   // the old ones were dropped with their colours
+        refreshGuides()
+        apply(coloring: coloring)
+    }
+
     /// Recolours every tile for a mode (spec §7). Elements with no data for a property turn grey and fade.
     func apply(coloring: TileColoring) {
         self.coloring = coloring
         for (index, element) in store.elements.enumerated() {
             let (rgb, known) = colorizer.color(for: element, coloring: coloring, convention: convention)
-            factory.setColor(rgb, on: tiles[index])
+            factory.setColor(known ? rgb : TileColoring.noDataColor(dark: isDark), on: tiles[index])
             if hasData[index] != known {
                 hasData[index] = known
                 refreshOpacity(of: index + 1)
@@ -293,7 +342,9 @@ final class TableScene {
             let margin = TileMetrics.width
             distance = max(((hi.y - lo.y) / 2 + margin) / tanV, ((hi.x - lo.x) / 2 + margin) / tanH) + hi.z
         } else {
-            let radius = (points.map { simd_distance($0, center) }.max() ?? 1) + TileMetrics.width
+            // The orbital models have group numbers outside the outermost tiles.
+            let margin = layout.id == "quantum" || layout.id == "rings" ? 1.8 : TileMetrics.width
+            let radius = (points.map { simd_distance($0, center) }.max() ?? 1) + margin
             distance = radius / sin(atan(min(tanV, tanH)))
         }
         let direction = simd_normalize(Self.viewDirection(for: layout.id))

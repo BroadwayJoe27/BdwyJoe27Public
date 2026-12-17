@@ -4,6 +4,7 @@ import SwiftUI
 /// its range for a property, plus how many elements have no data and which Group 3 convention is in use.
 struct Legend: View {
     let content: LegendContent
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -17,7 +18,7 @@ struct Legend: View {
             if content.noDataCount > 0 {
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(TileColoring.noDataColor.swiftUI.opacity(Double(TileColoring.noDataOpacity)))
+                        .fill(TileColoring.noDataColor(dark: colorScheme == .dark).swiftUI.opacity(Double(TileColoring.noDataOpacity)))
                         .frame(width: 12, height: 12)
                     Text("No data (\(content.noDataCount))")
                 }
@@ -30,8 +31,8 @@ struct Legend: View {
         .fixedSize()
         .padding(10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Legend: \(content.title)")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Legend")
     }
 
     private func swatchList(_ swatches: [LegendContent.Swatch]) -> some View {

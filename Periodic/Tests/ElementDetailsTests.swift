@@ -34,7 +34,30 @@ import Testing
         #expect(value(details("La", .laAc).facts, "Block") == "d")
         #expect(value(details("Fe").facts, "Atomic mass") == "55.845 u")
         #expect(value(details("Og").facts, "Atomic mass") == "[294]")
-        #expect(value(details("H").facts, "Discovered") == "Not recorded")
+    }
+
+    @Test func discoveryYears() {
+        #expect(store.elements.allSatisfy { $0.discoveryYear != nil })
+        #expect(value(details("K").facts, "Discovered") == "1702")
+        #expect(value(details("K").facts, "Isolated") == "1807")
+        #expect(value(details("Ni").facts, "Isolated") == nil)   // same year: shown once
+        #expect(value(details("Au").facts, "Known since") == "About 40,000 BC")
+        #expect(value(details("Fe").facts, "Known since") == "About 5000 BC")
+        #expect(value(details("As").facts, "Known since") == "About AD 300")
+        #expect(value(details("Og").facts, "Discovered") == "2002")
+        for element in store.elements {
+            if let isolated = element.isolationYear { #expect(isolated >= element.discoveryYear!) }
+        }
+    }
+
+    @Test func tilesAreDescribedForVoiceOver() {
+        #expect(details("Fe").spokenLabel == "Iron, F e, element 26")
+        #expect(details("Fe").spokenValue == "Transition metal, period 4, group 8")
+        #expect(details("Ce").spokenValue == "Lanthanide, period 6, f-block")
+    }
+
+    @Test @MainActor func opensInThe18ColumnTable() {
+        #expect(TableModel().layoutKind == .flat)
     }
 
     @Test func missingPropertiesSayNoData() {
