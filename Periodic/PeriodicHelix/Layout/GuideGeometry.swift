@@ -20,12 +20,14 @@ enum GuideGeometry {
     /// Points per full circle.
     static let circleSegments = 96
 
-    /// Guides for a layout, or nil for the flat tables, which need none.
+    /// Guides for a layout, or nil for the 18- and 32-column tables, which need none.
     static func guides(for layout: any TableLayout) -> GuideSet? {
         switch layout {
         case let quantum as QuantumNumberLayout: quantumGuides(quantum)
         case let rings as OrbitalRingLayout: ringGuides(rings)
         case is HelixLayout: helixGuides()
+        case is JanetLayout: janetGuides()
+        case let spiral as BenfeyLayout: benfeyGuides(spiral)
         default: nil
         }
     }
@@ -95,6 +97,33 @@ enum GuideGeometry {
             let bottom = fraction * HelixLayout.pitch - HelixLayout.verticalOffset - 0.6
             let top = (6 + fraction) * HelixLayout.pitch - HelixLayout.verticalOffset + 0.6
             set.lines.append([u * r + [0, bottom, 0], u * r + [0, top, 0]])
+        }
+        return set
+    }
+
+    /// Block names above the blocks, and each row's n + ℓ to the right of it.
+    static func janetGuides() -> GuideSet {
+        var set = GuideSet()
+        // Each block's name goes over its first row: 1s in row 1, 2p in 3, 3d in 5, 4f in 7.
+        for l in 0..<4 {
+            let middle = Float(JanetLayout.firstColumn[l]) + Float(2 * l) + 0.5
+            set.labels.append(.init(text: Subshell.letters[l], position: JanetLayout.position(row: 2 * l + 1, column: middle) + [0, 0.8, 0]))
+        }
+        set.labels.append(.init(text: "n + ℓ", position: JanetLayout.position(row: 1, column: 32.1) + [0, 0.8, 0]))
+        for row in 1...JanetLayout.rowCount {
+            set.labels.append(.init(text: "\(row)", position: JanetLayout.position(row: row, column: 32.1)))
+        }
+        return set
+    }
+
+    /// The spiral's own line, passing behind the tiles, and group numbers outside the last turn.
+    static func benfeyGuides(_ layout: BenfeyLayout) -> GuideSet {
+        var set = GuideSet()
+        set.lines = [layout.path().map { [$0.x, $0.y, -0.12] }]
+        for (j, group) in [1, 2, 13, 14, 15, 16, 17, 18].enumerated() {
+            let spot = layout.mainSpot(period: 7, sweep: layout.sweep(mainColumn: j))
+            let p = spot.point + spot.outward * 1.05
+            set.labels.append(.init(text: "\(group)", position: [p.x, p.y, 0]))
         }
         return set
     }

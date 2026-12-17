@@ -9,8 +9,8 @@ import Testing
 
     static let allLayouts: [any TableLayout] = Group3Convention.allCases.flatMap { convention -> [any TableLayout] in
         [HelixLayout(convention: convention), LongFormLayout(convention: convention), FlatTableLayout(convention: convention),
-         OrbitalRingLayout(convention: convention)]
-    } + [QuantumNumberLayout()]
+         OrbitalRingLayout(convention: convention), BenfeyLayout(convention: convention)]
+    } + [QuantumNumberLayout(), JanetLayout()]
 
     private func angleDifference(_ a: Float, _ b: Float) -> Float {
         let d = abs(a - b).truncatingRemainder(dividingBy: 2 * .pi)
@@ -144,6 +144,53 @@ import Testing
         }
     }
 
+    // MARK: Milestone 9: Janet and Benfey
+
+    @Test func janetRowsFollowTheFillingOrder() {
+        let cell = { (s: String) in JanetLayout.cell(forAtomicNumber: self.elements.first { $0.symbol == s }!.number) }
+        #expect(cell("He") == (1, 31) && cell("Be") == (2, 31))        // He above Be
+        #expect(cell("Sc") == (5, 14) && cell("La") == (7, 0) && cell("Lu") == (7, 14) && cell("Og") == (8, 29))
+        // Read left to right, top to bottom, the elements come in order of atomic number.
+        let cells = elements.map { JanetLayout.cell(forAtomicNumber: $0.number) }
+        for (a, b) in zip(cells, cells.dropFirst()) { #expect(a < b) }
+        #expect(Set(cells.map { $0.row * 100 + $0.column }).count == 118)
+        #expect(Set(cells.map(\.row)) == Set(1...8))
+    }
+
+    @Test(arguments: Group3Convention.allCases)
+    func spiralTilesDoNotOverlap(convention: Group3Convention) {
+        let layout = BenfeyLayout(convention: convention)
+        let tiles = elements.map { (e: $0, p: layout.position(for: $0), x: layout.orientation(for: $0).act([1, 0, 0]), y: layout.orientation(for: $0).act([0, 1, 0])) }
+        for (i, a) in tiles.enumerated() {
+            for b in tiles[(i + 1)...] where simd_distance(a.p, b.p) < 1.5 {
+                // Two squares are apart if some edge direction separates them.
+                let apart = [a.x, a.y, b.x, b.y].contains { axis in
+                    let reach = [a.x, a.y, b.x, b.y].reduce(Float(0)) { $0 + abs(simd_dot($1, axis)) / 2 }
+                    return abs(simd_dot(a.p - b.p, axis)) >= reach * 0.99
+                }
+                #expect(apart, "\(convention) \(a.e.symbol)–\(b.e.symbol) at \(simd_distance(a.p, b.p))")
+            }
+        }
+    }
+
+    @Test func spiralIsOneLineWithMainGroupsOnRays() {
+        let layout = BenfeyLayout()
+        #expect(simd_length(layout.position(for: elements[0])) == 0)   // H at the centre
+        for group in [1, 2, 13, 14, 15, 16, 17, 18] {
+            let members = elements.filter { $0.group == group && $0.number > 1 }.map(layout.position(for:))
+            for p in members { #expect(simd_distance(simd_normalize(p), simd_normalize(members[0])) < 1e-5, "group \(group)") }
+            for (a, b) in zip(members, members.dropFirst()) { #expect(simd_length(b) > simd_length(a)) }
+        }
+        // The line has no jumps, and every tile sits on it.
+        let path = layout.path()
+        for (a, b) in zip(path, path.dropFirst()) { #expect(simd_distance(a, b) < 0.75) }
+        for e in elements {
+            let p = layout.spot(for: e).point
+            #expect(path.contains { simd_distance($0, p) < 0.4 }, "\(e.symbol)")
+            #expect(layout.orientation(for: e).act([0, 1, 0]).y > 0.707, "\(e.symbol) is within 45° of upright")
+        }
+    }
+
     // MARK: Milestone 2 report
 
     static func conventionName(_ layout: any TableLayout) -> String {
@@ -152,6 +199,7 @@ import Testing
         case let l as LongFormLayout: l.convention.rawValue
         case let l as FlatTableLayout: l.convention.rawValue
         case let l as OrbitalRingLayout: l.convention.rawValue
+        case let l as BenfeyLayout: l.convention.rawValue
         default: "(ignores convention)"
         }
     }

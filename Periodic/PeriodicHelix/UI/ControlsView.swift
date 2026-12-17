@@ -45,9 +45,11 @@ struct ControlsView: View {
             }
             .padding(.top, 8)
             #endif
-            Spacer()
             #if os(macOS)
-            // Bottom left: beside the f-block in the flat tables, where nothing else is drawn.
+            // Bottom left, beside the 18-column table's f-block, where nothing else is drawn. The left-step
+            // table is the other way up: its f-block is there, and its empty corner is the top left.
+            let legendAtTop = model.layoutKind == .janet
+            if !legendAtTop { Spacer() }
             HStack {
                 if model.showLegend, let legend = model.legend {
                     Legend(content: legend)
@@ -55,7 +57,9 @@ struct ControlsView: View {
                 Spacer()
             }
             .padding(12)
+            if legendAtTop { Spacer() }
             #else
+            Spacer()
             if model.showLegend, let legend = model.legend, !model.showFillingPath {
                 Legend(content: legend)
                     .padding(.horizontal, 12)
@@ -74,7 +78,7 @@ struct ControlsView: View {
     }
 }
 
-/// ⌘1–⌘5 switch layouts, ⌘0 resets the view, and the filling path plays from the keyboard (spec §8).
+/// ⌘1–⌘7 switch layouts, ⌘0 resets the view, and the filling path plays from the keyboard (spec §8).
 struct LayoutCommands: Commands {
     let model: TableModel
 

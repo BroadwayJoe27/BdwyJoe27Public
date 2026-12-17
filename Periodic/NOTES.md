@@ -249,3 +249,18 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
   - The spec's floor is an iPhone 13, which hasn't been tested.
 - Not checked: a listen-through with VoiceOver itself, only the accessibility tree and its actions on the Mac.
 - 76 tests pass.
+
+## Milestone 9: Janet left-step table and Benfey spiral
+
+- **Left-step (⌘6, `JanetLayout`):** a row per n + ℓ, blocks f, d, p, s, read straight from each element's added
+  electron, so the Group 3 convention doesn't apply (the legend says so) and atomic number always increases
+  along each row. Guides show the block letters and n + ℓ. The optional cylinder wrap isn't built.
+- **Spiral (⌘7, `BenfeyLayout`):** the spec's §6 doesn't describe it, so this is our own geometry after Benfey's
+  design, not a tracing: H at the centre, main groups as rays, d- and f-blocks on two peninsulas. It follows
+  the Group 3 convention. The guide is the spiral line itself plus group numbers.
+- **Spiral spacing:** turns are 1.31 tile widths apart. Below about 1.305, turned tiles overlap at the
+  peninsulas' tips (Pu–Am), even though the spec's centre-distance test passes, so there is a stricter
+  test for overlapping squares. Each tile is square to the line but never more than 45° from upright.
+- **Mac legend** moves to the top left in the left-step table, whose f-block is at the bottom left.
+- Not done: performance wasn't measured again, and the new layouts weren't looked at in dark mode.
+- 79 tests pass.

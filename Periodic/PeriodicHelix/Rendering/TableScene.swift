@@ -339,7 +339,8 @@ final class TableScene {
         let center = (lo + hi) / 2
         let distance: Float
         if Self.viewDirection(for: layout.id) == [0, 0, 1] {
-            let margin = TileMetrics.width
+            // Labels run along the edge of the left-step table and the spiral.
+            let margin = layout.id == "janet" || layout.id == "benfey" ? 2 : TileMetrics.width
             distance = max(((hi.y - lo.y) / 2 + margin) / tanV, ((hi.x - lo.x) / 2 + margin) / tanH) + hi.z
         } else {
             // The orbital models have group numbers outside the outermost tiles.
