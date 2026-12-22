@@ -1,0 +1,18 @@
+{
+  "aufbau": {"title": "Worked out by the app", "detail": "From the idealized (Aufbau) filling order, or counted from the electron configuration"},
+  "nistASD": {"title": "NIST Atomic Spectra Database", "detail": "Ground states and ionization energies, by way of the mendeleev dataset", "url": "https://physics.nist.gov/PhysRefData/ASD/ionEnergy.html"},
+  "ciaaw": {"title": "IUPAC standard atomic weights", "detail": "CIAAW abridged table, 2024; checked against NIST", "url": "https://www.ciaaw.org/abridged-atomic-weights.htm"},
+  "nubase": {"title": "NUBASE2020", "detail": "Kondev et al., Chinese Physics C 45, 030001 (2021)", "url": "https://www-nds.iaea.org/amdc/"},
+  "pubchem": {"title": "PubChem periodic table", "detail": "U.S. National Library of Medicine", "url": "https://pubchem.ncbi.nlm.nih.gov/periodic-table/"},
+  "periodicTableJSON": {"title": "Periodic-Table-JSON", "detail": "Bowserinator and contributors, CC BY-SA 3.0", "url": "https://github.com/Bowserinator/Periodic-Table-JSON"},
+  "cordero": {"title": "Cordero et al., Dalton Trans. 2832 (2008)", "detail": "“Covalent radii revisited”, by way of the mendeleev dataset", "url": "https://doi.org/10.1039/b801115j"},
+  "pyykko": {"title": "Pyykkö and Atsumi, Chem. Eur. J. 15, 186 (2009)", "detail": "Single-bond covalent radii, by way of the mendeleev dataset", "url": "https://doi.org/10.1002/chem.200800987"},
+  "crcRadii": {"title": "CRC Handbook of Chemistry and Physics", "detail": "Van der Waals radii, 95th edition, by way of the mendeleev dataset", "url": "https://mendeleev.readthedocs.io/"},
+  "crcPhases": {"title": "CRC Handbook of Chemistry and Physics", "detail": "Melting and boiling points, 97th edition, by way of the mendeleev dataset", "url": "https://mendeleev.readthedocs.io/"},
+  "crcDensity": {"title": "CRC Handbook of Chemistry and Physics", "detail": "Densities, 95th edition, with some from Wikipedia, by way of the mendeleev dataset", "url": "https://mendeleev.readthedocs.io/"},
+  "wikipediaOxidation": {"title": "Wikipedia, “Oxidation state”", "detail": "Main oxidation states, by way of the mendeleev dataset", "url": "https://en.wikipedia.org/wiki/Oxidation_state"},
+  "wikipediaInfobox": {"title": "Wikipedia", "detail": "The element’s infobox, which cites the original papers", "url": "https://en.wikipedia.org/wiki/Periodic_table"},
+  "wikipediaAffinity": {"title": "Wikipedia, “Electron affinity (data page)”", "detail": "Revision 1382065069, which cites the original papers", "url": "https://en.wikipedia.org/w/index.php?oldid=1382065069"},
+  "wikipediaTimeline": {"title": "Wikipedia, “Timeline of chemical element discoveries”", "detail": "Revision 1390171005", "url": "https://en.wikipedia.org/w/index.php?oldid=1390171005"},
+  "wikipediaEtymology": {"title": "Wikipedia, “List of chemical element name etymologies”", "detail": "Shortened from revision 1384916044", "url": "https://en.wikipedia.org/w/index.php?oldid=1384916044"}
+}

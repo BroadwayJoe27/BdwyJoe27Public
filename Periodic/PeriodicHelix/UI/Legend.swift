@@ -20,9 +20,17 @@ struct Legend: View {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(TileColoring.noDataColor(dark: colorScheme == .dark).swiftUI.opacity(Double(TileColoring.noDataOpacity)))
                         .frame(width: 12, height: 12)
-                    Text("No data (\(content.noDataCount))")
+                    Text("Not measured (\(content.noDataCount))")
                 }
                 .font(.caption2)
+            }
+            if content.showsExceptionMark {
+                HStack(spacing: 6) {
+                    CornerMark().frame(width: 9, height: 9).frame(width: 12, height: 12)
+                    Text("Breaks the filling order")
+                }
+                .font(.caption2)
+                .accessibilityElement(children: .combine)
             }
             Text(content.group3Note)
                 .font(.caption2)
@@ -72,6 +80,16 @@ struct Legend: View {
             }
             .font(.caption2.monospacedDigit())
             .frame(width: 180)
+        }
+    }
+}
+
+/// The triangle that marks exceptions, as it looks in a tile's top right corner.
+private struct CornerMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.addLines([CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY)])
+            path.closeSubpath()
         }
     }
 }

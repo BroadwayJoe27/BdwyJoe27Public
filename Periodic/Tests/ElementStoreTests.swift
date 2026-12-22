@@ -52,13 +52,53 @@ import Testing
 
     @Test func optionalPropertiesArePlausible() {
         for e in store.elements {
-            #expect(e.atomicMass > 0)
-            if let en = e.electronegativityPauling { #expect((0.5...4.0).contains(en), "\(e.symbol) EN \(en)") }
-            if let r = e.atomicRadiusPm { #expect((20...400).contains(r), "\(e.symbol) radius \(r)") }
-            if let mp = e.meltingPointK { #expect(mp > 0, "\(e.symbol) melting point \(mp)") }
-            if let d = e.densityGcm3 { #expect(d > 0, "\(e.symbol) density \(d)") }
+            #expect(e.atomicMass.value! > 0)
+            if let en = e.electronegativity.value { #expect((0.5...4.0).contains(en), "\(e.symbol) EN \(en)") }
+            #expect((25...270).contains(e.covalentRadius.value!), "\(e.symbol) covalent radius")
+            if let r = e.vanDerWaalsRadius.value { #expect((100...350).contains(r), "\(e.symbol) radius \(r)") }
+            #expect((3.5...25).contains(e.ionizationEnergy.value!), "\(e.symbol) ionization energy")
+            if let ea = e.electronAffinity.value { #expect((0...3.7).contains(ea), "\(e.symbol) affinity \(ea)") }
+            #expect((0.00005...30).contains(e.density.value!), "\(e.symbol) density")
+            if let mp = e.meltingPoint.value, let bp = e.boilingPoint.value, e.symbol != "As" {   // arsenic sublimes
+                #expect(mp < bp, "\(e.symbol) melts at \(mp), boils at \(bp)")
+            }
         }
-        #expect(store.element(symbol: "F")?.electronegativityPauling == 3.98)
+        #expect(store.element(symbol: "F")?.electronegativity.value == 3.98)
+    }
+
+    @Test func phaseAgreesWithTheMeltingAndBoilingPoints() {
+        for e in store.elements {
+            guard let mp = e.meltingPoint.value, let bp = e.boilingPoint.value, e.symbol != "As" else { continue }
+            let expected: Phase = 298.15 < mp ? .solid : 298.15 < bp ? .liquid : .gas
+            #expect(e.phase.value == expected, "\(e.symbol)")
+        }
+    }
+
+    @Test func everyValueHasASourceAndEveryGapAReason() {
+        func check<V>(_ e: Element, _ name: String, _ s: Sourced<V>) {
+            if s.value != nil {
+                #expect([.measured, .estimated, .predicted].contains(s.kind), "\(e.symbol) \(name)")
+                #expect(s.source.flatMap { DataSource.all[$0] } != nil, "\(e.symbol) \(name) source \(s.source ?? "none")")
+            } else {
+                #expect([.notMeasured, .noValue, .notApplicable].contains(s.kind), "\(e.symbol) \(name)")
+                #expect(s.kind != .notApplicable || s.note != nil, "\(e.symbol) \(name) needs a note")
+            }
+            // Nobody has seen fermium or anything beyond it in bulk.
+            if e.number >= 100, ["melting", "boiling", "density", "phase"].contains(name) {
+                #expect(s.kind == .predicted || s.kind == .notMeasured, "\(e.symbol) \(name) can't be measured")
+            }
+        }
+        for e in store.elements {
+            check(e, "mass", e.atomicMass); check(e, "phase", e.phase); check(e, "EN", e.electronegativity)
+            check(e, "covalent", e.covalentRadius); check(e, "vdW", e.vanDerWaalsRadius)
+            check(e, "ionization", e.ionizationEnergy); check(e, "affinity", e.electronAffinity)
+            check(e, "oxidation", e.oxidationStates); check(e, "melting", e.meltingPoint)
+            check(e, "boiling", e.boilingPoint); check(e, "density", e.density)
+            #expect(e.stableIsotopes.isEmpty == (e.longestLivedIsotope != nil), "\(e.symbol) isotopes")
+            #expect(e.stableIsotopes.isEmpty || e.occurrence == .primordial, "\(e.symbol) occurrence")
+        }
+        #expect(store.elements.filter { !$0.stableIsotopes.isEmpty }.count == 80)
+        #expect(store.elements.filter { $0.occurrence == .primordial }.count == 83)   // plus Bi, Th and U
     }
 
     // MARK: - Validation rejects bad data (the "fail loudly" path)
@@ -81,22 +121,14 @@ import Testing
 
     @Test func duplicateSymbolIsReported() {
         let problems = problems { elements in
-            let tin = elements[49]
-            elements[49] = Element(number: tin.number, symbol: "Sb", name: tin.name, atomicMass: tin.atomicMass,
-                                   period: tin.period, group: tin.group, block: tin.block, category: tin.category,
-                                   electronegativityPauling: nil, atomicRadiusPm: nil, meltingPointK: nil,
-                                   densityGcm3: nil, electronConfiguration: tin.electronConfiguration, discoveryYear: nil)
+            elements[49].symbol = "Sb"
         }
         #expect(problems.contains { $0.contains("repeated symbols: Sb") })
     }
 
     @Test func wrongPeriodCountIsReported() {
         let problems = problems { elements in
-            let k = elements[18]   // potassium, moved into period 3
-            elements[18] = Element(number: k.number, symbol: k.symbol, name: k.name, atomicMass: k.atomicMass,
-                                   period: 3, group: k.group, block: k.block, category: k.category,
-                                   electronegativityPauling: nil, atomicRadiusPm: nil, meltingPointK: nil,
-                                   densityGcm3: nil, electronConfiguration: k.electronConfiguration, discoveryYear: nil)
+            elements[18].period = 3   // potassium
         }
         #expect(problems.contains { $0.contains("elements per period") })
     }
