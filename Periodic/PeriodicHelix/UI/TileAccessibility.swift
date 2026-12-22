@@ -8,6 +8,7 @@ struct TileAccessibilityLayer: View {
 
     var body: some View {
         if let store = model.store {
+            let marksExceptions = TileColoring.fillingOrderLayouts.contains(model.layoutKind.rawValue)
             ZStack(alignment: .topLeading) {
                 ForEach(Array(zip(store.elements, model.tileFrames)), id: \.0.number) { element, frame in
                     let details = ElementDetails(element: element, convention: model.convention)
@@ -16,7 +17,7 @@ struct TileAccessibilityLayer: View {
                         .frame(width: frame.width, height: frame.height)
                         .accessibilityElement()
                         .accessibilityLabel(details.spokenLabel)
-                        .accessibilityValue(details.spokenValue)
+                        .accessibilityValue(details.spokenValue + (marksExceptions ? details.spokenException : ""))
                         .accessibilityHint(selected ? "Closes the details" : "Shows the details")
                         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                         .accessibilitySortPriority(Double(-element.number))   // read in order of atomic number

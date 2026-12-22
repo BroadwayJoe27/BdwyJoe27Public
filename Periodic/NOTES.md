@@ -264,3 +264,36 @@ Decisions and deviations from [the spec](PeriodicHelix-SPEC.md), newest mileston
 - **Mac legend** moves to the top left in the left-step table, whose f-block is at the bottom left.
 - Not done: performance wasn't measured again, and the new layouts weren't looked at in dark mode.
 - 79 tests pass.
+
+## Element details, second version
+
+Asked for after Milestone 9; replaces the panel from Milestone 5 and most of the data from Milestones 1 and 8.
+
+- **Panel:** always visible at the top: symbol, name, number, block, period, group, molar mass, shorthand
+  configuration, phase and category. Then electrons, a Properties section that opens (and stays as you left it),
+  and history and occurrence. Selecting a row shows its note and source. Properties is a button, not a
+  `DisclosureGroup`, whose only click target on the Mac is its small triangle.
+- **Data:** `Tools/build_element_data.py` builds `elements.json` from ten downloads. Each value carries a kind
+  (measured, estimated, predicted, not measured, no value, not applicable), a source and sometimes a note.
+  Predictions are italic with a dashed tag. The old data showed predictions such as hassium's density as if measured.
+- **"Predicted"** covers elements 100 and up: none has been made in visible amounts, so no bulk property can have
+  been measured. Below that, extrapolated values are "estimated". Configurations are "predicted" from 104 up.
+- **Phase** is at 25 °C, not "room temperature", which has no fixed value (it matters for Cs and Ga).
+- **Radii:** covalent (Cordero, then Pyykkö) and van der Waals, each labelled. Radius colouring now uses covalent
+  radii; it used calculated atomic radii before.
+- **Colouring** by a property leaves predicted values grey, so they can't stretch the scale.
+- **Valence electrons** has no single definition for the d- and f-blocks. Ours: electrons outside the noble-gas core,
+  less a filled f subshell once a d or p subshell is in use, and a filled d subshell once a p subshell is
+  (Zn 12, Hf 4, Pb 4). The row's note says so.
+- **Filling-order exceptions** have a corner mark in the left-step and quantum-number layouts only, explained in the
+  legend and read out by VoiceOver. All configurations match NIST for the 108 elements it covers.
+- **Longest-lived isotope:** NUBASE entries resting on one or two decays are skipped (Mt-277, Ds-282, Cn-286, Fl-290, Og-295).
+- **Sources that disagree** (used, then the other):
+  - Electronegativity, PubChem over CRC, as before: Tc 1.9/2.1, Lu 1.27/1.0, W 2.36/1.7, Au 2.54/2.4, Hg 2.0/1.9,
+    Tl 1.62/1.8, Pb 2.33/1.8, Bi 2.02/1.9, U 1.38/1.7.
+  - Ionization energy (eV), NIST over PubChem: Tc 7.12/7.28, Ta 7.55/7.89, Os 8.44/8.7, Fr 4.07/3.9, Ac 5.38/5.17, Th 6.31/6.08.
+  - Boiling point (K), against PubChem: Ra 2010/1413, Np 4447/4175, Am 2880/2284. Melting point: Bk 1259/1323.
+  - Density (g/cm³), against PubChem: At 8.93/7, Am 12.0/13.69, Bk 14.78/14.
+- Checked on the Mac (light) and the iPhone 17 simulator (dark, normal and largest text). Performance wasn't
+  measured again.
+- 84 tests pass.

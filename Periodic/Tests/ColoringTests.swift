@@ -24,8 +24,8 @@ import Testing
         #expect(c.color(for: element("F"), coloring: .property(.electronegativity), convention: .luLr).rgb == Viridis.color(at: 1))
         #expect(c.color(for: element("Fr"), coloring: .property(.electronegativity), convention: .luLr).rgb == Viridis.color(at: 0))
         // Densest element at the top of the (log) density scale.
-        let densest = elements.filter { $0.densityGcm3 != nil }.max { $0.densityGcm3! < $1.densityGcm3! }!
-        #expect(c.color(for: densest, coloring: .property(.density), convention: .luLr).rgb == Viridis.color(at: 1))
+        #expect(elements.filter { ElementProperty.density.value(for: $0) != nil }.max { $0.density.value! < $1.density.value! }!.symbol == "Os")
+        #expect(c.color(for: element("Os"), coloring: .property(.density), convention: .luLr).rgb == Viridis.color(at: 1))
     }
 
     @Test func densityUsesALogScale() {
@@ -40,6 +40,8 @@ import Testing
         let og = colorizer.color(for: element("Og"), coloring: .property(.electronegativity), convention: .luLr)
         #expect(!og.hasData && og.rgb == TileColoring.noDataColor)
         #expect(colorizer.color(for: element("He"), coloring: .property(.electronegativity), convention: .luLr).hasData == false)
+        // A prediction isn't a measurement, so it doesn't get a colour on the scale.
+        #expect(colorizer.color(for: element("Hs"), coloring: .property(.density), convention: .luLr).hasData == false)
         #expect(colorizer.color(for: element("Og"), coloring: .category, convention: .luLr).hasData)
     }
 
@@ -52,14 +54,16 @@ import Testing
     @Test func legendMatchesTheMode() {
         let category = LegendContent(coloring: .category, layoutID: "helix", convention: .luLr, elements: elements, colorizer: colorizer)
         if case .swatches(let swatches) = category.kind { #expect(swatches.count == 10) } else { Issue.record("expected swatches") }
+        #expect(!category.showsExceptionMark)
         #expect(category.group3Note == Group3Convention.luLr.displayName)
 
         let density = LegendContent(coloring: .property(.density), layoutID: "quantum", convention: .luLr, elements: elements, colorizer: colorizer)
         #expect(density.scaleNote == "log scale")
+        #expect(density.showsExceptionMark)
         #expect(density.noDataCount > 0)
         #expect(density.group3Note.contains("filling order"))
         if case .gradient(_, let low, let high) = density.kind {
-            #expect(low == "0.00009" && !high.isEmpty)
+            #expect(low == "0.00008" && !high.isEmpty)
             #expect(density.title == "Density (g/cm³)")
         } else { Issue.record("expected a gradient") }
     }

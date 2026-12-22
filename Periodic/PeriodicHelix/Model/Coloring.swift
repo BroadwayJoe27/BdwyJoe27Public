@@ -47,7 +47,7 @@ enum ElementProperty: String, CaseIterable, Sendable {
     var displayName: String {
         switch self {
         case .electronegativity: "Electronegativity"
-        case .atomicRadius: "Atomic radius"
+        case .atomicRadius: "Covalent radius"
         case .meltingPoint: "Melting point"
         case .density: "Density"
         }
@@ -62,13 +62,16 @@ enum ElementProperty: String, CaseIterable, Sendable {
         }
     }
 
+    /// The value to colour by. Predictions for elements never made in visible amounts are left out, so
+    /// they can't pass for measurements or stretch the scale (hassium's density would top it).
     func value(for element: Element) -> Double? {
-        switch self {
-        case .electronegativity: element.electronegativityPauling
-        case .atomicRadius: element.atomicRadiusPm
-        case .meltingPoint: element.meltingPointK
-        case .density: element.densityGcm3
+        let sourced = switch self {
+        case .electronegativity: element.electronegativity
+        case .atomicRadius: element.covalentRadius
+        case .meltingPoint: element.meltingPoint
+        case .density: element.density
         }
+        return sourced.kind == .predicted ? nil : sourced.value
     }
 
     /// Densities run from hydrogen gas (0.00009) to osmium (22.6), so a linear scale would paint every
@@ -83,7 +86,7 @@ enum ElementProperty: String, CaseIterable, Sendable {
         let places = switch self {
         case .electronegativity: 2
         case .density: value < 0.01 ? 5 : value < 1 ? 3 : 1
-        case .meltingPoint: value < 10 ? 2 : 0   // helium melts at 0.95 K
+        case .meltingPoint: value < 10 ? 2 : 0   // for gases that freeze near absolute zero
         case .atomicRadius: 0
         }
         return ElementDetails.decimal(value, places: places)
@@ -165,6 +168,9 @@ enum TileColoring: Hashable, Sendable, CaseIterable, Identifiable {
     /// which gets light text.
     static func noDataColor(dark: Bool) -> RGB { dark ? RGB(hex: 0x6B7078) : noDataColor }
     static let noDataOpacity: Float = 0.4
+
+    /// Layouts that place tiles by idealized filling, and so mark the elements that break it.
+    static let fillingOrderLayouts: Set = ["quantum", "janet"]
 }
 
 /// Colours every element for a mode, using property ranges measured once from the data.
@@ -216,6 +222,8 @@ struct LegendContent: Sendable, Equatable {
     let scaleNote: String?
     /// Which Group 3 convention the current layout uses.
     let group3Note: String
+    /// Whether the current layout marks elements that break the filling order.
+    let showsExceptionMark: Bool
 
     init(coloring: TileColoring, layoutID: String, convention: Group3Convention, elements: [Element],
          colorizer: TileColorizer) {
@@ -240,7 +248,8 @@ struct LegendContent: Sendable, Equatable {
             noDataCount = elements.filter { !colorizer.color(for: $0, coloring: coloring, convention: convention).hasData }.count
             scaleNote = property.usesLogScale ? "log scale" : nil
         }
-        group3Note = layoutID == "quantum" || layoutID == "janet"
+        showsExceptionMark = TileColoring.fillingOrderLayouts.contains(layoutID)
+        group3Note = showsExceptionMark
             ? "Group 3 here follows filling order (Sc, Y, Lu, Lr)"
             : convention.displayName
     }

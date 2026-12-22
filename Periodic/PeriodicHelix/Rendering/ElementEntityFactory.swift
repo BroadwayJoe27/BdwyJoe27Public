@@ -69,19 +69,41 @@ final class ElementEntityFactory {
             number.position = [-TileMetrics.width / 2 + inset - b.min.x, TileMetrics.height / 2 - inset - b.max.y, front]
             tile.addChild(number)
         }
+        if Aufbau.isException(element), let mesh = markMesh {
+            let mark = ModelEntity(mesh: mesh, materials: [textMaterial(on: color)])
+            mark.name = Self.markName
+            mark.position = [TileMetrics.width / 2 - 0.07, TileMetrics.height / 2 - 0.07, front]
+            mark.isEnabled = false
+            tile.addChild(mark)
+        }
         return tile
+    }
+
+    /// A small triangle for the top right corner, its right angle at the origin.
+    private let markMesh: MeshResource? = {
+        var descriptor = MeshDescriptor(name: "exceptionMark")
+        descriptor.positions = MeshBuffer([SIMD3<Float>(0, 0, 0), [-0.2, 0, 0], [0, -0.2, 0]])
+        descriptor.normals = MeshBuffer(Array(repeating: SIMD3<Float>(0, 0, 1), count: 3))
+        descriptor.primitives = .triangles([0, 1, 2])
+        return try? MeshResource.generate(from: [descriptor])
+    }()
+
+    /// Shows or hides a tile's mark, if it has one: the element's real ground state breaks the filling order.
+    func setMark(shown: Bool, on tile: ModelEntity) {
+        tile.children.first { $0.name == Self.markName }?.isEnabled = shown
     }
 
     /// Recolours a tile, switching its labels between dark and light text to stay readable.
     func setColor(_ color: RGB, on tile: ModelEntity) {
         tile.model?.materials = [tileMaterial(for: color)]
         let text = textMaterial(on: color)
-        for case let label as ModelEntity in tile.children where label.name == Self.textName {
+        for case let label as ModelEntity in tile.children where label.name == Self.textName || label.name == Self.markName {
             label.model?.materials = [text]
         }
     }
 
     static let textName = "label"
+    static let markName = "exceptionMark"
 
     func addHighlight(to tile: ModelEntity) {
         highlight.position = [0, 0, -TileMetrics.depth * 0.15]

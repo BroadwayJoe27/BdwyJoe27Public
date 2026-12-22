@@ -85,6 +85,7 @@ final class TableScene {
     /// Places every tile for `layout` at once, and frames the camera on it.
     func apply(layout: any TableLayout) {
         self.layout = layout
+        refreshMarks()
         tileMorph = nil
         cameraMorph = nil
         for (tile, element) in zip(tiles, store.elements) {
@@ -100,11 +101,18 @@ final class TableScene {
     func morph(to layout: any TableLayout,
                duration: Double = Morph.defaultDuration, stagger: Double = Morph.defaultStagger) {
         self.layout = layout
+        refreshMarks()
         tileMorph = Morph(from: tiles.map(Self.pose(of:)), to: store.elements.map(layout.pose(for:)),
                           duration: duration, stagger: stagger)
         tileMorphTime = 0
         guideRenderer.show(for: nil)   // guides return once the tiles have arrived
         resetCamera()
+    }
+
+    /// Marks the exceptions to the filling order in the layouts that place tiles by it.
+    private func refreshMarks() {
+        let shown = TileColoring.fillingOrderLayouts.contains(layout.id)
+        for tile in tiles { factory.setMark(shown: shown, on: tile) }
     }
 
     /// Glides the camera back to the default view of the current layout (⌘0, double-click, double-tap).
